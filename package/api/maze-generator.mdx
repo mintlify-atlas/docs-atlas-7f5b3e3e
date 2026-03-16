@@ -1,0 +1,310 @@
+---
+title: "MazeGenerator"
+description: "Primary class for generating and solving mazes using DFS and BFS algorithms."
+---
+
+The `MazeGenerator` class is the core engine of the `mazegen` package. It implements a depth-first search (DFS) algorithm to generate both perfect and imperfect mazes, and a breadth-first search (BFS) algorithm to find the optimal solution path.
+
+For mazes with dimensions of at least 9×7, the generator automatically embeds a "42" pattern in the centre of the grid and protects those cells from modification.
+
+## Constructor
+
+```python
+MazeGenerator(
+    width,
+    height,
+    entry,
+    exit,
+    seed=0,
+    perfect=True,
+    output_file="output_maze.txt",
+    speed_animation=0
+)
+```
+
+Validates all parameters before creating the grid. Raises `MazeError` if any constraint is violated.
+
+<ParamField path="width" type="int" required>
+  Width of the maze in number of cells. Must be at least 1; a minimum of 2 is recommended.
+</ParamField>
+
+<ParamField path="height" type="int" required>
+  Height of the maze in number of cells. Must be at least 1; a minimum of 2 is recommended.
+</ParamField>
+
+<ParamField path="entry" type="Tuple[int, int]" required>
+  Coordinates `(x, y)` of the maze entrance. Must be within bounds `(0,0)` to `(width-1, height-1)` and must differ from `exit`.
+</ParamField>
+
+<ParamField path="exit" type="Tuple[int, int]" required>
+  Coordinates `(x, y)` of the maze exit. Must be within bounds `(0,0)` to `(width-1, height-1)` and must differ from `entry`.
+</ParamField>
+
+<ParamField path="seed" type="int">
+  Seed for the random number generator. Use any non-zero integer for a reproducible maze. Defaults to `0`, which uses a random seed each time.
+</ParamField>
+
+<ParamField path="perfect" type="bool">
+  When `True` (default), generates a perfect maze — exactly one path exists between any two cells. When `False`, a percentage of interior walls are randomly removed after generation to create multiple routes.
+</ParamField>
+
+<ParamField path="output_file" type="str">
+  Filename for the output file written by `generate_output()`. Must end in `.txt`. Defaults to `"output_maze.txt"`.
+</ParamField>
+
+<ParamField path="speed_animation" type="float">
+  Animation speed in seconds per frame. Must be `0` (disabled) or between `0.01` and `1.0` inclusive. Defaults to `0`. Setting a non-zero value enables animation mode, which sets `animation = True`.
+</ParamField>
+
+### Basic usage
+
+```python
+import mazegen
+
+maze = mazegen.MazeGenerator(
+    width=20,
+    height=15,
+    entry=(0, 0),
+    exit=(19, 14),
+    seed=42,
+)
+
+grid = maze.generate()
+path = maze.calculate_path()
+```
+
+---
+
+## Class method
+
+### `MazeGenerator.maze_from_file(filename)`
+
+Alternative constructor that reads maze parameters from a plain-text configuration file. Keys are case-insensitive.
+
+```python
+maze = mazegen.MazeGenerator.maze_from_file("config.txt")
+```
+
+<ParamField path="filename" type="str" required>
+  Path to the configuration file. The file must use `KEY=VALUE` format, one entry per line. Comments begin with `#`.
+
+  **Mandatory keys:** `WIDTH`, `HEIGHT`, `ENTRY`, `EXIT`, `OUTPUT_FILE`, `PERFECT`
+
+  **Optional keys:** `SEED`, `SPEED_ANIMATION`
+</ParamField>
+
+<ResponseField name="return" type="MazeGenerator">
+  A fully configured `MazeGenerator` instance ready for use.
+</ResponseField>
+
+Raises `MazeError` if the file does not exist, lacks read permissions, contains formatting errors, or specifies invalid values.
+
+**Example config file:**
+
+```text
+# Maze configuration
+WIDTH=20
+HEIGHT=15
+ENTRY=0,0
+EXIT=19,14
+OUTPUT_FILE=output_maze.txt
+PERFECT=True
+SEED=42
+SPEED_ANIMATION=0.05
+```
+
+---
+
+## Instance methods
+
+### `generate()`
+
+Generates the complete maze in one call. Internally resets the grid and exhausts the appropriate algorithm generator.
+
+```python
+grid = maze.generate()
+```
+
+<ResponseField name="return" type="List[List[int]]">
+  The completed maze as a 2-D array of integers. Each integer encodes which walls are closed using the bitmask scheme described below.
+</ResponseField>
+
+---
+
+### `calculate_path()`
+
+Finds the shortest path between `entry` and `exit` using BFS. Stores the result internally and also returns it.
+
+<Note>
+  Call `generate()` before calling `calculate_path()`, otherwise the path will be solved on an ungenerated (all-walls-closed) grid.
+</Note>
+
+```python
+path = maze.calculate_path()
+# [(0, 0), (1, 0), (1, 1), ..., (19, 14)]
+```
+
+<ResponseField name="return" type="List[Tuple[int, int]]">
+  Ordered list of `(x, y)` coordinates from `entry` to `exit`, inclusive.
+</ResponseField>
+
+---
+
+### `get_grid()`
+
+Returns the current state of the maze grid without modifying it.
+
+<ResponseField name="return" type="List[List[int]]">
+  The maze as a 2-D array where `grid[y][x]` holds the wall bitmask for the cell at column `x`, row `y`.
+</ResponseField>
+
+---
+
+### `get_path()`
+
+Returns the path stored from the last call to `calculate_path()` or `set_path()`.
+
+<ResponseField name="return" type="List[Tuple[int, int]]">
+  List of `(x, y)` coordinates. Returns an empty list if no path has been calculated yet.
+</ResponseField>
+
+---
+
+### `set_path(path)`
+
+Manually overrides the stored path. Useful when loading a path from an external source or for testing.
+
+<ParamField path="path" type="List[Tuple[int, int]]" required>
+  A list of `(x, y)` coordinate tuples representing the path to store.
+</ParamField>
+
+<ResponseField name="return" type="None" />
+
+---
+
+### `reset_maze()`
+
+Resets every cell to `15` (all four walls closed). Re-initialises the random seed and re-applies the "42" pattern if the maze is large enough.
+
+<ResponseField name="return" type="List[List[int]]">
+  The freshly reset grid with every cell set to `15`.
+</ResponseField>
+
+Raises `MazeError` (prefix `"MAZEGEN ERROR"`) if the current `entry` or `exit` coordinates land inside the "42" pattern.
+
+---
+
+### `open_doors(pos)`
+
+Opens the outer boundary wall of a cell that lies on the edge of the maze. This is how entry and exit openings are cut into the perimeter.
+
+| Edge | Wall removed |
+|------|--------------|
+| Top row (`y == 0`) | North (bit 0) |
+| Bottom row (`y == height-1`) | South (bit 2) |
+| Left column (`x == 0`) | West (bit 3) |
+| Right column (`x == width-1`) | East (bit 1) |
+
+<ParamField path="pos" type="Tuple[int, int]" required>
+  The `(x, y)` coordinates of the edge cell whose outer wall should be opened.
+</ParamField>
+
+<ResponseField name="return" type="None" />
+
+---
+
+### `perfect_algo()`
+
+A Python generator that runs the DFS maze-generation algorithm one step at a time. Each `yield` returns the current grid state and DFS stack, making it suitable for driving frame-by-frame animations.
+
+```python
+for grid, stack in maze.perfect_algo():
+    # render frame here
+    pass
+```
+
+<ResponseField name="yield" type="Tuple[List[List[int]], List[Tuple[int, int]]]">
+  A 2-tuple of `(grid, stack)` at each DFS step. `stack[-1]` is the cell currently being visited (the "frontier").
+</ResponseField>
+
+<Tip>
+  Use `render_generation()` from the `visual` module to animate this automatically with ANSI terminal output.
+</Tip>
+
+---
+
+### `non_perfect_algo()`
+
+A Python generator that first runs `perfect_algo()` to completion, then randomly demolishes a proportion of interior walls to create multiple valid routes. Protected cells (the "42" pattern) are never modified.
+
+The number of walls removed is `(width × height) // 75`. The algorithm makes up to 2000 attempts and skips cells that would reduce any cell to fewer than 2 remaining walls.
+
+```python
+for grid, modified_cells in maze.non_perfect_algo():
+    pass
+```
+
+<ResponseField name="yield" type="Tuple[List[List[int]], List[Tuple[int, int]]]">
+  During the perfect phase, yields `(grid, stack)` identical to `perfect_algo()`. During the destruction phase, yields `(grid, [(cx, cy), (nx, ny)])` — the two cells whose shared wall was just removed.
+</ResponseField>
+
+---
+
+### `solve_algo()`
+
+A Python generator that runs BFS from `entry` toward `exit` one cell at a time. Reconstructs and stores the shortest path in `__path` once the exit is reached.
+
+```python
+for came_from, current_cell in maze.solve_algo():
+    # render BFS exploration frame here
+    pass
+```
+
+<ResponseField name="yield" type="Tuple[Dict[Tuple[int,int], Optional[Tuple[int,int]]], Tuple[int,int]]">
+  A 2-tuple of `(came_from, current_cell)`. `came_from` maps every visited cell to the cell it was reached from. `current_cell` is the cell just added to the BFS frontier.
+</ResponseField>
+
+---
+
+## Instance attributes
+
+| Attribute | Type | Description |
+|---|---|---|
+| `width` | `int` | Width of the maze in cells. |
+| `height` | `int` | Height of the maze in cells. |
+| `entry` | `Tuple[int, int]` | Entrance coordinates `(x, y)`. |
+| `exit` | `Tuple[int, int]` | Exit coordinates `(x, y)`. |
+| `output_file` | `str` | Filename used by `generate_output()`. |
+| `is_perfect` | `bool` | `True` if the maze is generated as perfect (single path). |
+| `seed` | `int` | Random seed. `0` means unseeded (random each run). |
+| `animation` | `bool` | `True` when `speed_animation` is non-zero. Set automatically. |
+| `speed_animation` | `float` | Seconds of delay between animation frames. `0` disables animation. |
+
+---
+
+## Grid encoding
+
+Every cell in the grid is a 4-bit integer. Each bit represents one wall:
+
+| Bit | Value | Direction | Closed when set |
+|-----|-------|-----------|------------------|
+| 0 | 1 | North | Yes |
+| 1 | 2 | East | Yes |
+| 2 | 4 | South | Yes |
+| 3 | 8 | West | Yes |
+
+A cell value of `15` (`0b1111`) means all four walls are closed. A value of `0` means all walls are open. Opening a wall between two adjacent cells requires clearing the appropriate bit on **both** cells.
+
+```python
+# Check if the North wall of cell (x, y) is closed:
+if grid[y][x] & 1:
+    print("North wall is closed")
+
+# Open the East wall of cell (x, y) and the West wall of (x+1, y):
+grid[y][x] &= ~2   # clear East bit
+grid[y][x+1] &= ~8 # clear West bit
+```
+
+<Warning>
+  Modifying the grid directly bypasses the "42" pattern protection. Use the generator methods when you need that protection to be enforced.
+</Warning>

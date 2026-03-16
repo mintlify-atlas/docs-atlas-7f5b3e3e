@@ -1,97 +1,97 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "A-Maze-ing"
+description: "Procedural maze generation and solving with interactive ASCII visualization"
 ---
 
-## Setting up
-
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Get Started" icon="rocket" href="/installation">
+    Install and run your first maze in minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Configuration" icon="sliders" href="/configuration/config-file">
+    Configure maze dimensions, entry, exit, and behavior
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Algorithms" icon="network-wired" href="/algorithms/maze-generation">
+    Learn how DFS generation and BFS solving work
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="mazegen Package" icon="cube" href="/package/overview">
+    Use the reusable Python package in your own projects
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What is A-Maze-ing?
 
-Everything you need to create world-class documentation.
+**A-Maze-ing** is a procedural maze generation and solving system built as part of the 42 curriculum. It generates perfect and imperfect mazes, enforces structural constraints including the mandatory **"42" stamp**, solves them using shortest-path algorithms, and renders everything as interactive ANSI-colored ASCII art in the terminal.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={3}>
+  <Card title="DFS Generation" icon="diagram-project">
+    Depth-first search with backtracking creates perfect mazes with long, winding corridors
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="BFS Solving" icon="route">
+    Breadth-first search guarantees the shortest path between entry and exit
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="42 Pattern" icon="stamp">
+    Grids of 9×7 or larger automatically embed an immutable "42" pattern at the center
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="Imperfect Mazes" icon="shuffle">
+    Optional wall destruction creates mazes with multiple paths and closed loops
   </Card>
-</Columns>
+  <Card title="Live Animation" icon="film">
+    Watch the maze generate and solve step-by-step with configurable animation speed
+  </Card>
+  <Card title="Reusable Package" icon="package">
+    The `mazegen` module ships as a standalone `.whl` for integration in other Python projects
+  </Card>
+</CardGroup>
 
-## Need inspiration?
+## Quick example
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+```bash
+# Clone and install
+git clone https://github.com/carlosgilnieto/a-maze-ing
+cd a-maze-ing
+make install
+
+# Run with the default config
+make run
+```
+
+The program reads `config.txt`, generates a maze, solves it, and presents an interactive terminal session where you can regenerate, toggle the solution path, change colors, or quit.
+
+## How it works
+
+<Steps>
+  <Step title="Configure">
+    Define maze dimensions, entry/exit coordinates, and behavior in a `KEY=VALUE` config file.
+  </Step>
+  <Step title="Generate">
+    The DFS algorithm carves passages through the grid, preserving the "42" pattern at the center for qualifying grid sizes.
+  </Step>
+  <Step title="Solve">
+    BFS explores the maze from the entry point, finding the shortest possible path to the exit.
+  </Step>
+  <Step title="Visualize">
+    The result is rendered as ANSI-colored ASCII art. Press `1`–`4` to interact with the maze live.
+  </Step>
+</Steps>
+
+## Project structure
+
+```
+a-maze-ing/
+├── a_maze_ing.py        # Main CLI entry point
+├── config.txt           # Default configuration file
+├── Makefile             # Build and run automation
+├── mazegen/             # Reusable maze engine package
+│   ├── __init__.py      # Public API exports
+│   ├── generator.py     # MazeGenerator class (DFS + BFS)
+│   ├── parsing.py       # Config file parser
+│   ├── output.py        # Hex output file writer
+│   ├── visual.py        # ANSI terminal renderer
+│   └── errors.py        # MazeError exception class
+├── mazegen-1.0.0-py3-none-any.whl  # Pre-built package
+└── pyproject.toml       # Package metadata
+```
+
+<Note>
+  A-Maze-ing was created by **cagil** and **irivas-v** as part of the 42 curriculum. The `mazegen` package is independently installable and can be reused in any Python 3.10+ project.
+</Note>

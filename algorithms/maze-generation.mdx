@@ -1,0 +1,211 @@
+---
+title: "Maze Generation"
+description: "How A-Maze-ing generates perfect and imperfect mazes using an iterative DFS algorithm with bitmask wall encoding."
+---
+
+A-Maze-ing uses **Depth-First Search (DFS) with backtracking** to carve passages through the maze grid. The implementation is iterative (stack-based), not recursive, making it suitable for large grids and step-by-step animation.
+
+## Why DFS?
+
+DFS was chosen over other generation algorithms (Prim's, Kruskal's, Wilson's) for several reasons:
+
+- **Simplicity and memory efficiency** — an explicit stack replaces the call stack, avoiding recursion limits on large grids.
+- **Perfect maze guarantee** — every cell is visited exactly once, so the result is always a perfect maze (no loops, all cells connected by exactly one path).
+- **Visual appeal** — DFS naturally produces long, winding corridors that make mazes feel challenging and organic.
+- **Animation-friendly** — the algorithm is implemented as a Python generator, yielding the grid state at every step so the renderer can display progress in real time.
+
+## Wall encoding
+
+Each cell in the grid is stored as a single integer in the range 0–15. Each of the four bits in that integer represents one wall direction. A bit set to `1` means the wall is **closed** (solid); `0` means it is **open** (a passage).
+
+| Direction | Bit | Value | Binary |
+|-----------|-----|-------|--------|
+| North     | 0   | 1     | `0001` |
+| East      | 1   | 2     | `0010` |
+| South     | 2   | 4     | `0100` |
+| West      | 3   | 8     | `1000` |
+
+A freshly initialised grid sets every cell to `15` (`1111` in binary) — all four walls closed.
+
+```python
+# reset_maze() in generator.py
+self.__grid = [[15 for _ in range(self.width)]
+               for _ in range(self.height)]
+```
+
+When DFS carves a passage between two adjacent cells, it clears the shared wall on **both** sides using a bitwise AND with the complement of the wall bit:
+
+```python
+self.__grid[cy][cx] &= ~wall       # remove wall on current cell
+self.__grid[ny][nx] &= ~opp_wall   # remove opposite wall on neighbour
+```
+
+The four direction tuples encode `(dx, dy, wall_bit, opposite_wall_bit)`:
+
+```python
+self.__directions = [
+    (0, -1, 1, 4),  # North (1) / opposite South (4)
+    (1,  0, 2, 8),  # East  (2) / opposite West  (8)
+    (0,  1, 4, 1),  # South (4) / opposite North (1)
+    (-1, 0, 8, 2),  # West  (8) / opposite East  (2)
+]
+```
+
+<Note>
+Because each passage is shared by two cells, both walls must be cleared. North on cell `(x, y)` is the same physical wall as South on cell `(x, y-1)`, so both bits are always updated together.
+</Note>
+
+## Perfect maze algorithm
+
+The `perfect_algo()` method generates a perfect maze — one where every cell is reachable and there is exactly one path between any two cells.
+
+<Steps>
+  <Step title="Pick a valid starting cell">
+    A random cell is chosen that does not fall inside the protected 42 pattern (see [The 42 Pattern](/algorithms/42-pattern)).
+
+    ```python
+    start_x, start_y = self.__get_valid_random_point()
+    self.__visited[start_y][start_x] = True
+    stack = [(start_x, start_y)]
+    ```
+  </Step>
+
+  <Step title="Explore unvisited neighbours">
+    At each step, the algorithm looks at the top of the stack (current cell) and collects all in-bounds, unvisited neighbours across all four directions.
+
+    ```python
+    for dx, dy, wall, opp_wall in self.__directions:
+        nx, ny = cx + dx, cy + dy
+        if (0 <= nx < self.width) and (0 <= ny < self.height):
+            if not self.__visited[ny][nx]:
+                unvisited_neighbors.append((nx, ny, wall, opp_wall))
+    ```
+  </Step>
+
+  <Step title="Carve a passage to a random neighbour">
+    If unvisited neighbours exist, one is chosen at random. The shared wall is removed from both cells using bitmask operations, and the neighbour is pushed onto the stack.
+
+    ```python
+    nx, ny, wall, opp_wall = random.choice(unvisited_neighbors)
+
+    self.__grid[cy][cx] &= ~wall      # open wall on current cell
+    self.__grid[ny][nx] &= ~opp_wall  # open wall on neighbour
+
+    self.__visited[ny][nx] = True
+    stack.append((nx, ny))
+    ```
+  </Step>
+
+  <Step title="Backtrack at dead ends">
+    When a cell has no unvisited neighbours, it is a dead end. The algorithm pops it off the stack and backtracks to the previous cell.
+
+    ```python
+    else:
+        stack.pop()
+    ```
+  </Step>
+
+  <Step title="Repeat until the stack is empty">
+    The loop continues until every reachable cell has been visited and the stack is exhausted. At that point every cell is connected and the maze is complete.
+  </Step>
+</Steps>
+
+### Full `perfect_algo()` source
+
+```python
+def perfect_algo(self) -> Generator[Tuple[Any, Any], None, None]:
+    start_x, start_y = self.__get_valid_random_point()
+
+    self.__visited[start_y][start_x] = True
+    stack = [(start_x, start_y)]
+    yield self.__grid, stack
+
+    while stack:
+        cx, cy = stack[-1]
+        unvisited_neighbors = []
+
+        for dx, dy, wall, opp_wall in self.__directions:
+            nx, ny = cx + dx, cy + dy
+
+            if (0 <= nx < self.width) and (0 <= ny < self.height):
+                if not self.__visited[ny][nx]:
+                    unvisited_neighbors.append((nx, ny, wall, opp_wall))
+
+        if unvisited_neighbors:
+            nx, ny, wall, opp_wall = random.choice(unvisited_neighbors)
+
+            self.__grid[cy][cx] &= ~wall
+            self.__grid[ny][nx] &= ~opp_wall
+
+            self.__visited[ny][nx] = True
+            stack.append((nx, ny))
+            yield self.__grid, stack
+        else:
+            stack.pop()
+            yield self.__grid, stack
+    yield self.__grid, stack
+```
+
+## Imperfect maze algorithm
+
+When `PERFECT=False`, the engine first generates a full perfect maze with `perfect_algo()`, then randomly destroys a portion of the remaining interior walls. This creates loops and multiple valid paths through the maze.
+
+The number of walls to destroy is calculated as:
+
+```python
+amount_walls: int = (self.width * self.height) // 75
+```
+
+For a 20×15 grid that is `300 // 75 = 4` walls, but the constant keeps destruction proportional to the grid size.
+
+<Info>
+The algorithm makes up to 2000 attempts to find a valid wall to destroy. Most attempts are rejected due to the constraints below, so the actual destruction rate is approximate.
+</Info>
+
+A wall is only destroyed if **all** of the following are true:
+
+1. The target cell and its neighbour are both inside grid bounds.
+2. Neither cell is in `self.__protected` (the 42 pattern cells).
+3. The wall between them is currently closed (`self.__grid[cy][cx] & wall` is non-zero).
+4. Both cells have more than one closed wall remaining (`__count_walls > 1`), preventing the creation of wide-open spaces that break corridor structure.
+
+```python
+def non_perfect_algo(self) -> Generator[Tuple[Any, Any], None, None]:
+    yield from self.perfect_algo()
+
+    amount_walls: int = (self.width * self.height) // 75
+    attempts = 0
+    while amount_walls > 0 and attempts < 2000:
+        attempts += 1
+        cx = random.randint(1, self.width - 2)
+        cy = random.randint(1, self.height - 2)
+
+        direction = random.choice(self.__directions)
+        dx, dy, wall, opp_wall = direction
+        nx, ny = cx + dx, cy + dy
+
+        if not (0 <= nx < self.width and 0 <= ny < self.height):
+            continue
+
+        if (cx, cy) in self.__protected or (nx, ny) in self.__protected:
+            continue
+
+        if not (self.__grid[cy][cx] & wall):
+            continue
+
+        if (self.__count_walls(cx, cy) <= 1 or
+                self.__count_walls(nx, ny) <= 1):
+            continue
+
+        self.__grid[cy][cx] &= ~wall
+        self.__grid[ny][nx] &= ~opp_wall
+        amount_walls -= 1
+
+        yield self.__grid, [(cx, cy), (nx, ny)]
+
+    yield self.__grid, []
+```
+
+<Tip>
+Imperfect mazes are harder to navigate visually but easier to solve algorithmically, since there are multiple valid paths. The BFS solver still finds the shortest one.
+</Tip>

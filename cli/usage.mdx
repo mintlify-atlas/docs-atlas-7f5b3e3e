@@ -1,0 +1,113 @@
+---
+title: "CLI Usage"
+description: "How to run A-Maze-ing from the command line, what arguments it accepts, and how the interactive loop works."
+---
+
+## Entry point
+
+The application is a single Python script. Run it by passing a path to a configuration file:
+
+```bash
+python3 a_maze_ing.py <config_file>
+```
+
+### Argument
+
+<ParamField path="config_file" type="string" required>
+  Path to a `KEY=VALUE` configuration file that defines the maze dimensions,
+  entry/exit coordinates, output file, and optional generation settings.
+  See the configuration reference for the full list of accepted keys.
+</ParamField>
+
+<Note>
+  Exactly one argument is required. Passing zero arguments, two or more
+  arguments, or a file that contains configuration errors all produce a red
+  error message and a non-zero exit.
+</Note>
+
+## Startup sequence
+
+<Steps>
+  <Step title="Validate argument count">
+    The script checks `len(sys.argv)`. If the count is not exactly 2 (the
+    script name plus one argument), it prints the usage hint in red and exits:
+
+    ```
+    run: python3 a_maze_ing.py "file_name"
+    ```
+  </Step>
+
+  <Step title="Import mazegen">
+    Before `main()` is called, the module-level `import mazegen` runs. If the
+    package is not installed, the script prints the following in red and exits:
+
+    ```
+    Failed to import mazegen package run: make install
+    ```
+
+    Run `make install` to install all dependencies including the bundled
+    `mazegen` wheel.
+  </Step>
+
+  <Step title="Load config and build the maze">
+    The filename is passed to `MazeGenerator.maze_from_file(filename)`. This
+    factory method parses the file, validates every field, and constructs a
+    fully initialised `MazeGenerator` instance.
+
+    If the file is missing, unreadable, or contains invalid values, a
+    `MazeError` is raised. The error message (which may span multiple lines
+    when there are several validation failures) is printed in red and the
+    process exits.
+  </Step>
+
+  <Step title="Enter the interactive loop">
+    Once the maze object is ready, the script enters the `while True` event
+    loop. On the first iteration the maze is generated and solved. Subsequent
+    iterations re-use the existing grid unless the user requests regeneration.
+  </Step>
+</Steps>
+
+## Interactive options
+
+After every render the following menu is printed:
+
+```
+=== A-Maze-ing ===
+[1]. Re-generate a new maze
+[2]. Show path from entry to exit
+[3]. Change maze colors
+[4]. Quit
+
+Choise? (1-4):
+```
+
+| Option | Action |
+|--------|--------|
+| `1` | Discard the current maze and generate a new one using the same config. If animation is enabled, the generation and solve animations replay from scratch. |
+| `2` | Toggle the solution path overlay. The label switches between **Show** and **Hide** depending on the current state. If animation is enabled, the path is drawn step by step on the first reveal. |
+| `3` | Advance to the next ANSI color palette. Palettes cycle circularly, so pressing `3` repeatedly steps through all available colors and wraps back to the first. |
+| `4` | Clear the terminal and exit cleanly (exit code 0). |
+
+<Tip>
+  Option `2` is stateful: pressing it once shows the path, pressing it again
+  hides it. The current state is reflected in the menu label on every render.
+</Tip>
+
+## Invalid input
+
+If the input is not a number in the range 1–4, the loop prints the following
+message in red above the prompt and waits for another entry. The maze is not
+regenerated.
+
+```
+Select a valid option (1-4).
+```
+
+## Exit codes
+
+| Condition | Exit code |
+|-----------|-----------|
+| User selects option `4` | `0` |
+| Wrong number of arguments | non-zero (Python default `sys.exit()`) |
+| `mazegen` package not installed | non-zero |
+| Configuration file error | non-zero |

@@ -1,0 +1,269 @@
+---
+title: "Animation Examples"
+description: "How to use mazegen's animated generation, BFS solve, and path-drawing features in the terminal."
+---
+
+`mazegen` supports frame-by-frame terminal animations for both maze generation (DFS) and pathfinding (BFS). Animation is enabled by setting `speed_animation` to a value between `0.01` and `1` seconds. When this value is `0` (the default), all algorithms run silently to completion.
+
+## Animated vs. non-animated workflows
+
+<CodeGroup>
+
+```python Animated (speed_animation > 0)
+from mazegen import MazeGenerator, render_generation, render_solve, render_path
+
+maze = MazeGenerator.maze_from_file("config.txt")
+# config.txt must contain SPEED_ANIMATION=0.05
+
+# Plays the DFS generation frame-by-frame
+render_generation(maze)
+
+# Plays the BFS solve frame-by-frame
+render_solve(maze)
+
+# Draws the final path step-by-step
+render_path(maze, animated_path=True)
+```
+
+```python Non-animated (speed_animation=0)
+from mazegen import MazeGenerator, render_maze
+
+maze = MazeGenerator(
+    width=20,
+    height=15,
+    entry=(0, 0),
+    exit=(19, 14),
+    seed=42,
+)
+maze.generate()
+maze.calculate_path()
+render_maze(maze, show_path=True, terminal=True)
+```
+
+</CodeGroup>
+
+The `maze.animation` attribute is `True` when `speed_animation > 0`. Use this flag to branch between the two workflows at runtime — which is exactly what `a_maze_ing.py` does:
+
+```python
+if maze.animation:
+    render_generation(maze)
+    render_solve(maze)
+else:
+    maze.generate()
+    maze.calculate_path()
+```
+
+---
+
+## The complete interactive loop
+
+The following listing is the full `while True` event loop from `a_maze_ing.py`. It is the canonical example of how to wire together all animation and display functions.
+
+```python
+import sys
+import mazegen
+
+maze = mazegen.MazeGenerator.maze_from_file(sys.argv[1])
+
+msg = ""
+pallet = mazegen.Color.get_pallete()
+color_idx = 0
+show_path = False
+anim_path = maze.animation
+generate = True
+
+while True:
+    # --- Generation step ---
+    if maze.animation:
+        if generate:
+            mazegen.render_generation(maze)   # animated DFS
+            mazegen.render_solve(maze)         # animated BFS
+    else:
+        if generate:
+            maze.generate()                   # silent DFS
+            maze.calculate_path()             # silent BFS
+
+    # --- Path display ---
+    if show_path:
+        mazegen.render_path(
+            maze,
+            maze.animation and anim_path,     # animate only on first show
+            pallet[color_idx],
+        )
+
+    # --- Static frame ---
+    mazegen.render_maze(
+        maze,
+        terminal=True,
+        show_path=show_path,
+        color=pallet[color_idx],
+    )
+
+    mazegen.generate_output(maze)
+
+    # --- Menu ---
+    print("=== A-Maze-ing ===")
+    print(
+        "[1]. Re-generate a new maze\n"
+        f"[2]. {'Hide' if show_path else 'Show'} path from entry to exit\n"
+        "[3]. Change maze colors\n"
+        "[4]. Quit\n"
+    )
+
+    option = input("\033[?25h" + msg + "Choise? (1-4):")
+    options = ["1", "2", "3", "4"]
+
+    try:
+        index = int(option) - 1
+        if index < 0:
+            raise ValueError
+
+        option = options[index]
+        msg = ""
+        generate = False
+        anim_path = False
+
+        if option == "1":       # Re-generate
+            generate = True
+            anim_path = True
+        elif option == "2":     # Toggle path
+            show_path = not show_path
+            anim_path = True
+        elif option == "3":     # Cycle colors
+            color_idx = (color_idx + 1) % len(pallet)
+        elif option == "4":     # Quit
+            sys.stdout.write("\033[2J\033[3J\033[H\033[?25h")
+            sys.exit()
+    except (IndexError, ValueError):
+        msg = "\033[31mSelect a valid option (1-4).\033[0m\n"
+        generate = False
+        anim_path = False
+```
+
+<Note>
+The `anim_path` flag ensures the path animation runs only once per user action. After the first render the flag is reset to `False` so subsequent redraws (e.g., after a color change) use the instant static render instead of replaying the animation.
+</Note>
+
+---
+
+## Color palettes
+
+`Color.get_pallete()` returns the list of colors valid for maze walls. It excludes `Color.BLACK` (invisible on dark backgrounds), `Color.GREEN` (reserved for the entry cell), and `Color.RED` (reserved for the exit cell).
+
+```python
+from mazegen import Color
+
+pallet = Color.get_pallete()
+# [Color.YELLOW, Color.BLUE, Color.PURPLE, Color.CYAN]
+
+# Advance to the next color
+color_idx = 0
+color_idx = (color_idx + 1) % len(pallet)
+current_color = pallet[color_idx]
+```
+
+Pass `current_color` to any render function:
+
+```python
+mazegen.render_maze(maze, color=current_color, terminal=True)
+mazegen.render_generation(maze, wall_color=current_color)
+mazegen.render_path(maze, animated_path=True, wall_color=current_color)
+```
+
+---
+
+## Manual step-by-step generators
+
+All three algorithms expose Python generators so you can drive the loop yourself — useful for custom UIs or testing.
+
+### Generation (DFS)
+
+`perfect_algo()` yields `(grid, stack)` at every DFS step. `grid` is the live `List[List[int]]` and `stack` is the current backtracking stack.
+
+```python
+maze.reset_maze()
+generator = maze.perfect_algo()
+
+for grid, stack in generator:
+    # grid  – current wall bitmasks
+    # stack – DFS backtrack stack; stack[-1] is the active cell
+    active_cell = stack[-1] if stack else None
+    print(f"Active: {active_cell}, frontier size: {len(stack)}")
+```
+
+For imperfect mazes (where extra walls are demolished after the DFS pass), use `non_perfect_algo()` instead — it yields from `perfect_algo()` first and then emits `(grid, [cell_a, cell_b])` for each demolished wall.
+
+### Solving (BFS)
+
+`solve_algo()` yields `(came_from, current_cell)` at every BFS exploration step.
+
+```python
+generator = maze.solve_algo()
+
+for came_from, current_cell in generator:
+    # came_from    – dict mapping each visited (x,y) to its parent
+    # current_cell – the cell just added to the frontier
+    print(f"Exploring: {current_cell}")
+
+# After the generator is exhausted the path is available
+path = maze.get_path()
+print(f"Shortest path: {len(path)} cells")
+```
+
+<Tip>
+`render_generation` and `render_solve` are thin wrappers around these same generators. If you need the animation but also want to inspect intermediate state, iterate the generators yourself and call `render_maze` on each frame.
+</Tip>
+
+---
+
+## Building an animated render loop manually
+
+The following example replicates what `render_generation` does internally, giving you full control over the frame rate and display logic.
+
+<Steps>
+
+### Reset the maze and pick an algorithm
+
+```python
+import time
+from mazegen import MazeGenerator, render_maze, Color
+
+maze = MazeGenerator(width=15, height=10, entry=(0, 0), exit=(14, 9),
+                     seed=7, speed_animation=0.05)
+maze.reset_maze()
+generator = maze.perfect_algo()
+```
+
+### Drive the generator frame by frame
+
+```python
+for grid, stack in generator:
+    output = render_maze(maze, color=Color.BLUE, stack=stack)
+    print(output)
+    time.sleep(maze.speed_animation)
+```
+
+Each iteration clears the terminal (via `clean_terminal` inside `render_maze`) and redraws the grid with the current DFS frontier highlighted in yellow.
+
+### Run BFS on the finished maze
+
+```python
+bfs_gen = maze.solve_algo()
+for came_from, current_cell in bfs_gen:
+    output = render_maze(maze, color=Color.BLUE,
+                         path=(came_from, current_cell))
+    print(output)
+    time.sleep(maze.speed_animation)
+```
+
+### Display the final solved state
+
+```python
+render_maze(maze, show_path=True, color=Color.BLUE, terminal=True)
+```
+
+</Steps>
+
+<Note>
+`render_generation` and `render_solve` also manage terminal raw mode (disabling ECHO and ICANON via `termios`) so that keystrokes during the animation do not corrupt the display. When driving the generators manually you may want to call `toggle_terminal(False)` before the loop and `toggle_terminal(True)` afterwards, or import and use `disable_cursor` / `enable_cursor` directly.
+</Note>

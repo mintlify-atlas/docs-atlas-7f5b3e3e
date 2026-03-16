@@ -1,0 +1,202 @@
+---
+title: "Basic Usage"
+description: "Complete working examples for generating, solving, and exporting mazes with the mazegen package."
+---
+
+This page walks through the most common patterns for using `mazegen`: loading a config file, building a maze from manual parameters, reading grid data, exporting output, rendering to the terminal, and handling errors.
+
+## Creating a maze
+
+<CodeGroup>
+
+```python From a config file
+from mazegen import MazeGenerator
+
+# Reads KEY=VALUE pairs from the file and constructs the generator
+maze = MazeGenerator.maze_from_file("config.txt")
+maze.generate()
+path = maze.calculate_path()
+print(f"Path length: {len(path)} cells")
+```
+
+```python Manual parameters
+from mazegen import MazeGenerator
+
+maze = MazeGenerator(
+    width=20,
+    height=15,
+    entry=(0, 0),
+    exit=(19, 14),
+    seed=42,
+    perfect=True,
+    output_file="my_maze.txt",
+)
+maze.generate()
+solution = maze.calculate_path()
+```
+
+</CodeGroup>
+
+`maze_from_file` is the recommended approach for projects that use a configuration file. It parses all `KEY=VALUE` lines, strips comments, and passes the values directly to the constructor. Manual instantiation is useful when you want to generate mazes programmatically without touching the filesystem.
+
+<Note>
+`seed=0` (the default) picks a new random seed on each run. Pass any nonzero integer to produce a reproducible maze.
+</Note>
+
+---
+
+## Accessing grid data
+
+After calling `generate()` the internal grid is populated. You can read it with `get_grid()` and `get_path()`.
+
+```python
+grid = maze.get_grid()   # List[List[int]], one int per cell (values 0–15)
+path = maze.get_path()   # List[Tuple[int, int]], (x, y) coordinates
+
+print(f"Maze: {maze.width}x{maze.height}")
+print(f"Grid[0][0] = {grid[0][0]}")  # bitmask: N=1, E=2, S=4, W=8
+```
+
+### Bitmask encoding
+
+Every cell is a 4-bit integer where each bit represents whether a wall on that side is **closed** (bit = 1) or **open** (bit = 0):
+
+| Bit | Direction | Value |
+|-----|-----------|-------|
+| 0   | North     | 1     |
+| 1   | East      | 2     |
+| 2   | South     | 4     |
+| 3   | West      | 8     |
+
+A cell with value `15` (`0b1111`) has all four walls closed. A value of `0` means all walls are open. For example, `grid[y][x] & 1` is truthy when the north wall is closed.
+
+<Tip>
+Use bitwise AND to test individual walls: `if grid[y][x] & 2:` checks whether the east wall is present.
+</Tip>
+
+---
+
+## Generating the output file
+
+`generate_output` writes the maze grid (as hexadecimal rows), the entry/exit coordinates, and the solution directions to the file specified by `output_file`.
+
+```python
+from mazegen import MazeGenerator, generate_output
+
+maze = MazeGenerator.maze_from_file("config.txt")
+maze.generate()
+maze.calculate_path()
+generate_output(maze)  # writes grid + path to maze.get_output_file()
+```
+
+The output file follows a strict four-section format:
+
+```
+D393953953      ← hex-encoded grid rows (one row per line)
+BC6C696C3A
+...
+
+0,0             ← entry x,y
+19,14           ← exit x,y
+NNEESSWW...     ← cardinal directions (N/E/S/W) forming the shortest path
+```
+
+<Note>
+You must call `calculate_path()` before `generate_output()`. If no path has been calculated yet, `get_path()` returns an empty list and the directions line will be blank.
+</Note>
+
+---
+
+## Rendering to the terminal
+
+Use `render_maze` for a static snapshot of the current maze state.
+
+```python
+from mazegen import MazeGenerator, render_maze
+
+maze = MazeGenerator(width=10, height=8, entry=(0, 0), exit=(9, 7), seed=42)
+maze.generate()
+maze.calculate_path()
+render_maze(maze, show_path=True, terminal=True)
+```
+
+Setting `terminal=True` prints directly to stdout. The function also returns the rendered string, so you can capture it if needed.
+
+### Walk through the rendering options
+
+<Steps>
+
+### Generate and solve the maze
+
+```python
+maze.generate()
+maze.calculate_path()
+```
+
+### Render without the solution path
+
+```python
+render_maze(maze, terminal=True)
+```
+
+The entry cell is highlighted green, the exit red.
+
+### Render with the solution path overlaid
+
+```python
+render_maze(maze, show_path=True, terminal=True)
+```
+
+### Change the wall color
+
+```python
+from mazegen import Color
+
+render_maze(maze, show_path=True, color=Color.CYAN, terminal=True)
+```
+
+Available palette colors (excludes reserved green/red and invisible black):
+
+```python
+from mazegen import Color
+
+pallet = Color.get_pallete()
+# [Color.YELLOW, Color.BLUE, Color.PURPLE, Color.CYAN]
+```
+
+</Steps>
+
+---
+
+## Error handling
+
+All validation failures raise `MazeError`. Catch it at the call site to display a clean message instead of a raw traceback.
+
+```python
+from mazegen import MazeGenerator, MazeError
+
+try:
+    maze = MazeGenerator.maze_from_file("config.txt")
+except MazeError as e:
+    print(f"Error: {e}")
+```
+
+`MazeError` accumulates every validation problem before raising, so a single exception can carry multiple messages — one per violated constraint. The `__str__` method formats them as:
+
+```
+VALUE ERROR: Recomended minimun size: WIDTH=2.
+VALUE ERROR: The value of ENTRY and EXIT must be different.
+```
+
+Common situations that trigger `MazeError`:
+
+- `width` or `height` less than 1
+- `entry` equal to `exit`
+- `entry` or `exit` outside the grid bounds
+- `speed_animation` outside the range `[0.01, 1]` (use exactly `0` to disable)
+- Config file not found or missing read permissions
+- `entry` or `exit` overlapping the "42" pattern (grids ≥ 9×7)
+
+<Tip>
+The "42" pattern is embedded automatically in the center of any maze that is at least 9 cells wide and 7 cells tall. Make sure `entry` and `exit` are placed outside that region.
+</Tip>

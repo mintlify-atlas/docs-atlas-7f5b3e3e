@@ -1,0 +1,194 @@
+---
+title: "Makefile Commands"
+description: "All make targets available in the A-Maze-ing project: running, installing, debugging, linting, packaging, and cleaning."
+---
+
+## Quick reference
+
+| Command | What it does |
+|---------|-------------|
+| `make` / `make all` | Install dependencies, then run the program |
+| `make run` | Run the program with `config.txt` |
+| `make install` | Install `requirements.txt` and the `mazegen` wheel |
+| `make debug` | Run under the Python debugger (`pdb`) |
+| `make clean` | Remove build artefacts and cache directories |
+| `make lint` | Run flake8 and mypy with standard flags |
+| `make lint-strict` | Run flake8 and mypy with `--strict` |
+| `make package` | Build the `mazegen` wheel from source |
+
+---
+
+## `make` / `make all`
+
+The default target. Runs `install` first, then `run`.
+
+```makefile
+all: install run
+```
+
+Use this for a clean first-run experience on a freshly cloned repository.
+
+---
+
+## `make run`
+
+Runs the program using the default configuration file `config.txt`.
+
+```bash
+python3 a_maze_ing.py config.txt
+```
+
+<Note>
+  `config.txt` must exist in the project root. Edit it to change maze
+  dimensions, entry/exit points, seed, and animation speed before running.
+</Note>
+
+---
+
+## `make install`
+
+Installs all Python dependencies and the local `mazegen` wheel.
+
+```bash
+pip install -r requirements.txt
+pip install mazegen-*.whl
+```
+
+The packages installed from `requirements.txt` are:
+
+| Package | Version | Purpose |
+|---------|---------|--------|
+| `build` | 1.4.0 | Builds the `mazegen` wheel |
+| `flake8` | 7.3.0 | Code style linting |
+| `librt` | 0.8.1 | Runtime library |
+| `mypy` | 1.19.1 | Static type checking |
+| `mypy_extensions` | 1.1.0 | mypy plugin support |
+| `pathspec` | 1.0.4 | Path pattern matching |
+| `tomli` | 2.4.0 | TOML parsing for build tooling |
+| `typing_extensions` | 4.15.0 | Backported typing utilities |
+
+<Tip>
+  Run `make install` inside a virtual environment to keep dependencies
+  isolated from your system Python:
+
+  ```bash
+  python3 -m venv .venv
+  source .venv/bin/activate
+  make install
+  ```
+</Tip>
+
+---
+
+## `make debug`
+
+Launches the program under Python's built-in debugger (`pdb`) with `config.txt`.
+
+```bash
+python3 -m pdb a_maze_ing.py config.txt
+```
+
+Use this to step through the maze generation and rendering code, set
+breakpoints, and inspect internal state. Standard `pdb` commands apply
+(`n`, `s`, `b`, `c`, `p`, `q`).
+
+---
+
+## `make clean`
+
+Removes generated build artefacts and cache directories.
+
+```bash
+rm -rf .mypy_cache dist/ build/ *.egg-info
+find . -type d -name "__pycache__" | xargs rm -rf
+```
+
+The following paths are deleted:
+
+- `.mypy_cache/` — mypy incremental check cache
+- `dist/` — built wheel and sdist output
+- `build/` — intermediate build files
+- `*.egg-info` — installed package metadata
+- All `__pycache__/` directories (found recursively)
+
+<Warning>
+  `make clean` permanently deletes the contents of `dist/`. If you have built
+  a wheel that has not been committed or backed up elsewhere, copy it first.
+</Warning>
+
+---
+
+## `make lint`
+
+Runs both flake8 and mypy with standard (non-strict) flags.
+
+<CodeGroup>
+
+```bash flake8
+python3 -m flake8 . --exclude=.venv,.mypy_cache
+```
+
+```bash mypy
+mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs --exclude "(.venv|.mypy_cache)"
+```
+
+</CodeGroup>
+
+**mypy flags explained:**
+
+| Flag | Effect |
+|------|--------|
+| `--warn-return-any` | Warn when a function returns `Any` |
+| `--warn-unused-ignores` | Warn about `# type: ignore` comments that are no longer needed |
+| `--ignore-missing-imports` | Suppress errors for third-party packages without stubs |
+| `--disallow-untyped-defs` | Require type annotations on all function definitions |
+| `--check-untyped-defs` | Type-check the bodies of unannotated functions |
+
+Both tools report errors but do not cause `make` to abort (the `-` prefix on
+each recipe line suppresses non-zero exit propagation), so all output is always
+shown.
+
+---
+
+## `make lint-strict`
+
+Runs flake8 with the same exclusions as `make lint`, but passes `--strict` to
+mypy instead of the individual flags.
+
+<CodeGroup>
+
+```bash flake8
+python3 -m flake8 . --exclude=.venv,.mypy_cache
+```
+
+```bash mypy (strict)
+mypy . --strict --exclude "(.venv|.mypy_cache)"
+```
+
+</CodeGroup>
+
+mypy's `--strict` mode enables every optional check, including
+`--disallow-any-generics`, `--disallow-subclassing-any`, and
+`--warn-redundant-casts`, among others. Use this before merging to ensure
+the codebase meets the highest type-safety standard.
+
+---
+
+## `make package`
+
+Builds the `mazegen` wheel from the project's `pyproject.toml` and copies the
+resulting `.whl` file to the repository root.
+
+```bash
+python3 -m build -w
+cp dist/*.whl .
+```
+
+The output is placed in `dist/` as `mazegen-<version>-py3-none-any.whl` and
+also copied to the project root so that `make install` can find it via the
+`mazegen-*.whl` glob.
+
+<Note>
+  Run `make package` whenever you change source code inside the `mazegen`
+  package, then run `make install` to pick up the updated wheel.
+</Note>

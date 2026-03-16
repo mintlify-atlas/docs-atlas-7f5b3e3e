@@ -1,0 +1,222 @@
+---
+title: "Configuration file"
+description: "Reference for all parameters in the KEY=VALUE configuration file used by A-Maze-ing."
+---
+
+A-Maze-ing reads its settings from a plain-text configuration file in `KEY=VALUE` format. You pass the file path as the sole command-line argument when running the program.
+
+```bash
+python3 a_maze_ing.py config.txt
+```
+
+## File format
+
+Each non-empty line must follow the `KEY=VALUE` pattern. Inline comments start with `#` and are stripped before parsing. Lines that contain only whitespace or a comment are ignored. The parser rejects duplicate keys and unknown keys.
+
+```text
+# This is a comment — the line is ignored entirely
+WIDTH=20          # Inline comment — only the value before # is read
+HEIGHT=15
+```
+
+<Note>
+  Key names are case-sensitive. `width=20` is not valid; use `WIDTH=20`.
+</Note>
+
+## CONFIG_SCHEMA structure
+
+The parser in `mazegen/parsing.py` defines all recognised keys in the `CONFIG_SCHEMA` dictionary, split into two categories:
+
+```python
+CONFIG_SCHEMA = {
+    'mandatory': {
+        'WIDTH': "int",
+        'HEIGHT': "int",
+        'ENTRY': "tuple",
+        'EXIT': "tuple",
+        'OUTPUT_FILE': "file",
+        'PERFECT': "bool"
+    },
+    'bonus': {
+        'SEED': "int",
+        'SPEED_ANIMATION': "float"
+    }
+}
+```
+
+Any key not listed here causes a parse error. Any mandatory key that is missing also causes a parse error. The parser accumulates **all** errors before raising, so you can fix every issue in a single edit.
+
+---
+
+## Mandatory parameters
+
+All six mandatory fields must be present in every configuration file.
+
+<ParamField path="WIDTH" type="int" required>
+  Maze width in cells. Must be an integer greater than 1. The maze grid will have this many columns.
+
+  ```text
+  WIDTH=20
+  ```
+</ParamField>
+
+<ParamField path="HEIGHT" type="int" required>
+  Maze height in cells. Must be an integer greater than 1. The maze grid will have this many rows.
+
+  ```text
+  HEIGHT=15
+  ```
+</ParamField>
+
+<ParamField path="ENTRY" type="tuple x,y" required>
+  Entry point coordinates as a comma-separated pair of integers `x,y`. No spaces are allowed. The value `x` must be within `[0, WIDTH-1]` and `y` must be within `[0, HEIGHT-1]`.
+
+  ```text
+  ENTRY=0,0
+  ```
+</ParamField>
+
+<ParamField path="EXIT" type="tuple x,y" required>
+  Exit point coordinates as a comma-separated pair of integers `x,y`. No spaces are allowed. The value `x` must be within `[0, WIDTH-1]` and `y` must be within `[0, HEIGHT-1]`.
+
+  ```text
+  EXIT=19,14
+  ```
+</ParamField>
+
+<Warning>
+  `ENTRY` and `EXIT` must refer to different cells. Using the same coordinates for both will produce an invalid maze.
+</Warning>
+
+<ParamField path="OUTPUT_FILE" type="file path" required>
+  Path to the output file where the hex-encoded maze grid and solution path are written after each generation. The value must be a valid `.txt` filename (e.g. `maze.txt`). The file is created or overwritten on every run.
+
+  ```text
+  OUTPUT_FILE=output_maze.txt
+  ```
+</ParamField>
+
+<ParamField path="PERFECT" type="bool" required>
+  Controls whether the generated maze is perfect or imperfect.
+
+  - `True` — perfect maze: every cell is reachable and there is exactly one path between any two cells (no loops).
+  - `False` — imperfect maze: after DFS generation, approximately 75% of the remaining walls are randomly removed, creating multiple valid paths and closed loops.
+
+  ```text
+  PERFECT=True
+  ```
+
+  The value must be exactly `True` or `False` (case-sensitive).
+</ParamField>
+
+---
+
+## Optional parameters
+
+Bonus fields are optional. When omitted, the engine uses the defaults described below.
+
+<ParamField path="SEED" type="int">
+  Random seed for the maze generation algorithm. Providing the same seed with the same dimensions and settings always produces the same maze, which is useful for reproducible results.
+
+  - Default: `42`
+  - Set to an empty value or omit the line to use a random seed each run.
+
+  ```text
+  SEED=42
+  ```
+</ParamField>
+
+<ParamField path="SPEED_ANIMATION" type="float">
+  Delay in seconds between animation frames during generation and solving. Controls how fast the step-by-step visualization plays.
+
+  - Valid range: `0.01` – `1.0`
+  - Set to `0` to disable animation entirely (the maze is generated and solved without any frame-by-frame display).
+  - Default: no animation (equivalent to `0`).
+
+  ```text
+  SPEED_ANIMATION=0.01
+  ```
+
+  <Tip>
+    A value of `0.01` gives a fast but visible animation. Use `0.1` or higher for a slower, more deliberate playback.
+  </Tip>
+</ParamField>
+
+---
+
+## Default config.txt
+
+The repository ships with a `config.txt` at the project root. This is the file used by `make run`.
+
+```text
+WIDTH=20
+HEIGHT=15
+ENTRY=0,0
+EXIT=19,14
+OUTPUT_FILE=output_maze.txt
+PERFECT=True
+#SEED=42 # Optional
+#SPEED_ANIMATION=0.01 # Optional
+```
+
+The optional fields are commented out. To enable them, remove the leading `#`.
+
+---
+
+## Full example with all fields
+
+```text
+# Maze dimensions
+WIDTH=30
+HEIGHT=20
+
+# Entry and exit points
+ENTRY=0,1
+EXIT=29,19
+
+# Output
+OUTPUT_FILE=my_maze.txt
+
+# Maze type
+PERFECT=False
+
+# Optional: reproducible seed
+SEED=7
+
+# Optional: slow animation for demonstrations
+SPEED_ANIMATION=0.05
+```
+
+---
+
+## Validation rules
+
+The parser applies two layers of validation:
+
+**Type validation** (`parsing_config`) — checks each value can be converted to its declared type:
+
+- `int` fields must be a plain integer with no spaces.
+- `float` fields must be parseable as a Python float.
+- `tuple` fields must be exactly two comma-separated integers with no spaces (e.g. `0,0`).
+- `bool` fields must be exactly `True` or `False` — no other casing is accepted.
+- `file` fields must end in `.txt` and have a non-empty base name.
+
+**Logical validation** (`check_params`) — checks the configuration makes sense as a maze:
+
+- All mandatory keys must be present.
+- `ENTRY` and `EXIT` coordinates must lie within the grid bounds (`x < WIDTH`, `y < HEIGHT`).
+- `SPEED_ANIMATION`, if set, must be between `0.01` and `1.0` (or exactly `0` to disable).
+
+The parser collects every error it finds before raising, so running the program once will report all problems simultaneously.
+
+### The "42" pattern warning
+
+If `WIDTH < 9` or `HEIGHT < 7`, the maze engine cannot embed the mandatory "42" pattern. In this case the program prints a warning and asks you to confirm before continuing:
+
+```text
+WARNING: A maze will be generated WITHOUT 'pattern 42'.
+Minimum size for print pattern: WIDTH=9, HEIGHT=7
+Continue? (y/n):
+```
+
+This is a runtime prompt, not a hard error — you can choose to proceed with a smaller maze.

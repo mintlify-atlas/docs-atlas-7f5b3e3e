@@ -1,0 +1,121 @@
+---
+title: "Installation"
+description: "Install A-Maze-ing and its dependencies on your machine."
+---
+
+## Prerequisites
+
+Before installing, make sure you have the following:
+
+- **Python 3.10 or later** — required by the `mazegen` package and type annotations used throughout the codebase
+- **git** — to clone the repository
+- **make** — to use the provided Makefile targets (standard on macOS and Linux; available via [Git for Windows](https://gitforwindows.org/) on Windows)
+
+## Install A-Maze-ing
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone the project from GitHub and navigate into the directory:
+
+    ```bash
+    git clone https://github.com/carlosgilnieto/a-maze-ing
+    cd a-maze-ing
+    ```
+  </Step>
+
+  <Step title="Create a virtual environment (recommended)">
+    Using a virtual environment keeps the project's dependencies isolated from your system Python:
+
+    ```bash
+    python3 -m venv .venv
+    source .venv/bin/activate
+    ```
+
+    <Tip>
+      On Windows, activate with `.venv\Scripts\activate` instead.
+    </Tip>
+  </Step>
+
+  <Step title="Install dependencies">
+    Run `make install` to install all required packages and the `mazegen` wheel:
+
+    ```bash
+    make install
+    ```
+
+    This runs the following two commands in sequence:
+
+    ```bash
+    pip install -r requirements.txt
+    pip install mazegen-*.whl
+    ```
+
+    `requirements.txt` installs the toolchain dependencies (`build`, `flake8`, `mypy`, and supporting libraries). The `mazegen-*.whl` step installs the pre-built maze engine package from the repository root.
+  </Step>
+
+  <Step title="Verify the installation">
+    Run the program with the default configuration to confirm everything is working:
+
+    ```bash
+    make run
+    ```
+
+    You should see an ANSI-colored maze rendered in your terminal, followed by the interactive prompt:
+
+    ```text
+    === A-Maze-ing ===
+    [1]. Re-generate a new maze
+    [2]. Show path from entry to exit
+    [3]. Change maze colors
+    [4]. Quit
+
+    Choise? (1-4):
+    ```
+
+    Press `4` to quit.
+  </Step>
+</Steps>
+
+## Manual installation (without make)
+
+If `make` is not available on your system, install dependencies manually:
+
+```bash
+pip install -r requirements.txt
+pip install mazegen-1.0.0-py3-none-any.whl
+```
+
+Then run the program directly:
+
+```bash
+python3 a_maze_ing.py config.txt
+```
+
+## What gets installed
+
+| Package | Version | Purpose |
+|---------|---------|--------|
+| `build` | 1.4.0 | Python package build tool |
+| `flake8` | 7.3.0 | PEP 8 code style linting |
+| `mypy` | 1.19.1 | Static type checking |
+| `librt` | 0.8.1 | Runtime support library |
+| `typing_extensions` | 4.15.0 | Backported typing utilities |
+| `mazegen` | 1.0.0 | The maze engine (from `.whl`) |
+
+<Note>
+  The `mazegen` wheel is bundled in the repository root as `mazegen-1.0.0-py3-none-any.whl`. It is a pure-Python package with no compiled extensions and works on any platform.
+</Note>
+
+## Cleaning up
+
+To remove build artifacts and `__pycache__` directories:
+
+```bash
+make clean
+```
+
+To deactivate the virtual environment when you are done:
+
+```bash
+deactivate
+```

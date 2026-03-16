@@ -1,0 +1,101 @@
+---
+title: "Introduction"
+description: "A-Maze-ing is a procedural maze generation and solving system built as part of the 42 curriculum."
+---
+
+**A-Maze-ing** is a maze generation and solving system developed as part of the 42 curriculum by **cagil** and **irivas-v**. It generates perfect and imperfect mazes using a depth-first search algorithm, enforces structural constraints including a mandatory **"42" stamp**, solves them via breadth-first search, and renders everything as interactive ANSI-colored ASCII art directly in the terminal.
+
+<Note>
+  A-Maze-ing was created by **cagil** and **irivas-v** as a 42 curriculum project. The `mazegen` package is independently installable and can be reused in any Python 3.10+ project.
+</Note>
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="DFS generation" icon="diagram-project">
+    Depth-first search with iterative backtracking carves perfect mazes with long, winding corridors. Guaranteed connectivity with no isolated cells.
+  </Card>
+  <Card title="BFS solving" icon="route">
+    Breadth-first search explores the maze level by level, guaranteeing the shortest possible path between the entry and exit points.
+  </Card>
+  <Card title="42 pattern" icon="stamp">
+    Mazes on grids of 9×7 or larger automatically embed an immutable "42" pattern at the center. The pattern coordinates are protected from both DFS carving and wall destruction.
+  </Card>
+  <Card title="Perfect and imperfect mazes" icon="shuffle">
+    Set `PERFECT=True` for a single-solution maze. Set `PERFECT=False` to randomly destroy ~75% of remaining walls, creating multiple valid paths and closed loops.
+  </Card>
+  <Card title="ANSI visualization" icon="film">
+    Watch the maze generate and solve step-by-step with configurable animation speed. Five color palettes cycle interactively during a live session.
+  </Card>
+  <Card title="Reusable mazegen package" icon="cube">
+    The `mazegen` module ships as a standalone `mazegen-1.0.0-py3-none-any.whl` and exposes a clean Python API for use in any project.
+  </Card>
+</CardGroup>
+
+## The two components
+
+The project is made up of two parts that work together.
+
+### CLI — `a_maze_ing.py`
+
+`a_maze_ing.py` is the application entry point. It reads a configuration file from the command line, initializes the maze engine, runs the generation and solving pipeline, and manages the interactive terminal loop. Users interact with the running program using numeric key commands (`1`–`4`) to regenerate, toggle the solution path, change colors, or quit.
+
+### mazegen package
+
+`mazegen` is the reusable Python library that powers the CLI. It is distributed as a pre-built wheel (`mazegen-1.0.0-py3-none-any.whl`) and can be installed independently with `pip`. The package exposes:
+
+- `MazeGenerator` — core class for grid state, DFS generation, and BFS pathfinding
+- `MazeError` — structured exception for configuration and runtime errors
+- `generate_output` — serializes the maze grid and solution path to a hex-encoded file
+- `render_maze`, `render_generation`, `render_solve`, `render_path` — ANSI terminal renderers
+- `Color` — color palette management
+
+## How the system works
+
+<Steps>
+  <Step title="Configure">
+    A `KEY=VALUE` text file (e.g. `config.txt`) defines maze dimensions, entry and exit coordinates, whether the maze is perfect or imperfect, an optional random seed, and animation speed.
+  </Step>
+  <Step title="Generate">
+    `MazeGenerator` runs an iterative DFS algorithm that carves passages through the grid using a stack-based backtracker. For grids of 9×7 or larger, the "42" pattern is embedded and protected before carving begins. If `PERFECT=False`, a second pass randomly removes ~75% of remaining walls.
+  </Step>
+  <Step title="Solve">
+    BFS starts at the entry point and explores the grid level by level until it reaches the exit. It returns the shortest path as a list of `(x, y)` coordinates.
+  </Step>
+  <Step title="Visualize">
+    The maze is rendered as ANSI-colored ASCII art in the terminal. If animation is enabled, generation and solving are shown step by step with a configurable frame delay. The interactive loop then accepts keyboard input for further actions.
+  </Step>
+  <Step title="Output">
+    `generate_output` writes the maze grid as hexadecimal bitmasks and the solution path as directional steps (e.g. `WSSSSSENEE...`) to the file specified in `OUTPUT_FILE`.
+  </Step>
+</Steps>
+
+## Project structure
+
+```text
+a-maze-ing/
+├── a_maze_ing.py                       # CLI entry point
+├── config.txt                          # Default configuration file
+├── Makefile                            # Build and run automation
+├── requirements.txt                    # Python dependencies
+├── mazegen-1.0.0-py3-none-any.whl      # Pre-built installable package
+├── pyproject.toml                      # Package metadata
+└── mazegen/                            # Reusable maze engine
+    ├── __init__.py                     # Public API exports
+    ├── generator.py                    # MazeGenerator class (DFS + BFS)
+    ├── parsing.py                      # Config file parser
+    ├── output.py                       # Hex output file writer
+    ├── visual.py                       # ANSI terminal renderer
+    └── errors.py                       # MazeError exception class
+```
+
+## Project origins
+
+A-Maze-ing was built as a 42 curriculum project. The team split responsibilities to cover all aspects of the system:
+
+| Member | Login | Focus |
+|--------|-------|-------|
+| Carlos | cagil | Configuration parsing, serialization, BFS solving, visualization, integration |
+| Nacho | irivas-v | DFS maze engine, constraint enforcement (42 pattern), documentation |
+
+The project evolved through five phases: core DFS algorithm, constraint enforcement, configuration system and I/O, ASCII visualization and interaction, and finally bonus features including animation and multiple color palettes.

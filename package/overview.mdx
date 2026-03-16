@@ -1,0 +1,121 @@
+---
+title: "Package Overview"
+description: "The mazegen package is the reusable core of A-Maze-ing — a self-contained Python library for procedural maze generation, solving, and visualization."
+---
+
+## What is mazegen?
+
+`mazegen` is the reusable Python library extracted from the A-Maze-ing project. It provides everything needed to generate, solve, and render mazes programmatically — independently of the main application. The package is distributed as a pre-built wheel (`mazegen-1.0.0-py3-none-any.whl`) and has no external runtime dependencies.
+
+<Note>
+  `mazegen` requires Python 3.10 or later. It relies only on the Python standard library — no third-party packages are needed.
+</Note>
+
+## Package Metadata
+
+| Field | Value |
+|---|---|
+| **Name** | `mazegen` |
+| **Version** | `1.0.0` |
+| **Python** | `>=3.10` |
+| **Wheel** | `mazegen-1.0.0-py3-none-any.whl` |
+| **Build backend** | `setuptools` + `wheel` |
+| **Dependencies** | None |
+
+## Module Structure
+
+The package contains five modules, each with a focused responsibility:
+
+<CardGroup cols={2}>
+  <Card title="generator.py" icon="gear">
+    The `MazeGenerator` class — the core engine. Generates perfect mazes using DFS with backtracking, imperfect mazes by randomly destroying walls, and solves them with BFS shortest-path search. Enforces the mandatory "42" pattern in the center of any grid at least 9×7 cells.
+  </Card>
+  <Card title="parsing.py" icon="file-lines">
+    Config file parser and validator. Reads `KEY=VALUE` text files, converts values to their correct Python types (`int`, `float`, `bool`, `tuple`), validates mandatory and optional fields against `CONFIG_SCHEMA`, and surfaces all errors at once rather than failing on the first.
+  </Card>
+  <Card title="output.py" icon="floppy-disk">
+    Hex output file writer. Converts the internal integer bitmask grid to uppercase hexadecimal, serializes the entry/exit coordinates, encodes the solution path as cardinal directions (`N`, `S`, `E`, `W`), and writes everything to a `.txt` file.
+  </Card>
+  <Card title="visual.py" icon="display">
+    ANSI terminal renderer. Draws the maze grid as ASCII art using box-drawing characters, highlights the entry (green), exit (red), solution path, and DFS/BFS frontiers. Includes the `Color` enum for the wall color palette and animation helpers that manage terminal modes (`termios`) for smooth live updates.
+  </Card>
+  <Card title="errors.py" icon="triangle-exclamation">
+    Custom exception module. `MazeError` extends `Exception` with a `prefix` label and a `errors` list, allowing multiple validation failures to be grouped and reported together in a single raise.
+  </Card>
+</CardGroup>
+
+## Public API
+
+All public symbols are re-exported from `mazegen/__init__.py`:
+
+```python
+from mazegen import (
+    MazeGenerator,      # Core generation and solving engine
+    MazeError,          # Custom exception for all maze errors
+    generate_output,    # Write the hex maze + path to a .txt file
+    render_maze,        # Render the maze grid as an ANSI string
+    render_solve,       # Animate the BFS solving process
+    render_generation,  # Animate the DFS generation process
+    render_path,        # Draw (or animate) the final solution path
+    Color,              # ANSI color enum for wall rendering
+)
+```
+
+## Quick Example
+
+```python
+import mazegen
+from mazegen import MazeGenerator, generate_output, render_maze, Color
+
+# Create a 20×15 perfect maze with a fixed seed
+maze = MazeGenerator(
+    width=20,
+    height=15,
+    entry=(0, 0),
+    exit=(19, 14),
+    seed=42,
+    perfect=True,
+)
+
+# Generate the maze and solve it
+maze.generate()
+maze.calculate_path()
+
+# Print the maze to the terminal
+print(render_maze(maze, show_path=True, color=Color.CYAN))
+
+# Write the hex output file
+generate_output(maze)  # writes output_maze.txt
+```
+
+Alternatively, load configuration from a file:
+
+```python
+from mazegen import MazeGenerator, MazeError
+
+try:
+    maze = MazeGenerator.maze_from_file("config.txt")
+except MazeError as e:
+    print(e)
+    raise SystemExit(1)
+
+maze.generate()
+maze.calculate_path()
+```
+
+<Tip>
+  Use `MazeGenerator.maze_from_file()` when integrating with the standard `config.txt` workflow. Use the direct constructor when generating mazes dynamically from code.
+</Tip>
+
+## Grid Encoding
+
+Each cell in the maze grid is stored as an integer from `0` to `15` — a bitmask where each bit represents one wall:
+
+| Bit | Direction | Value |
+|-----|-----------|-------|
+| 0 | North | 1 |
+| 1 | East | 2 |
+| 2 | South | 4 |
+| 3 | West | 8 |
+
+A set bit means the wall is **closed**. For example, a cell with value `15` (`0b1111`) has all four walls intact. The output file encodes these values as uppercase hex characters per row.

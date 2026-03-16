@@ -1,0 +1,109 @@
+---
+title: "Interactive commands"
+description: "Keyboard commands available in the A-Maze-ing interactive terminal loop."
+---
+
+Once a maze has been generated and rendered to the terminal, A-Maze-ing enters an interactive loop that waits for your input. You type a single digit and press **Enter** to trigger an action. The menu is reprinted after every action.
+
+```text
+=== A-Maze-ing ===
+[1]. Re-generate a new maze
+[2]. Show path from entry to exit
+[3]. Change maze colors
+[4]. Quit
+
+Choise? (1-4):
+```
+
+## Commands
+
+| Key | Action |
+|-----|--------|
+| `1` | Regenerate maze |
+| `2` | Toggle solution path display |
+| `3` | Change colors |
+| `4` | Exit program |
+
+---
+
+### `1` — Regenerate maze
+
+Generates a new maze using the current configuration. If animation is enabled (`SPEED_ANIMATION > 0`), the full generation animation and solve animation play again from the beginning before the final maze is displayed.
+
+When `SEED` is set to a fixed integer in the config file, pressing `1` regenerates the same maze every time. To get a different maze on each regeneration, leave `SEED` commented out or set it to `None`.
+
+<Note>
+  If `SPEED_ANIMATION` is set in your config file, pressing `1` triggers both the generation animation (`render_generation`) and the solve animation (`render_solve`) before the static maze is shown. If animation is disabled, the maze is generated and solved silently and the final result is displayed immediately.
+</Note>
+
+---
+
+### `2` — Toggle solution path
+
+Shows or hides the shortest path from the entry point to the exit point. The label on the menu item updates to reflect the current state: **Show path** when the path is hidden, and **Hide path** when it is visible.
+
+When you first press `2` to reveal the path and animation is enabled, the path is drawn step by step (`render_path` with `animated_path=True`), simulating a traveler navigating from entry to exit. Subsequent toggles redraw the path instantly without re-running the animation.
+
+The path is calculated by BFS and is guaranteed to be the shortest route between the entry and exit coordinates.
+
+---
+
+### `3` — Change colors
+
+Cycles through the available ANSI color palettes, changing the color of the maze walls on screen. The palette advances by one position each time you press `3`. After the last palette the cycle wraps back to the first.
+
+Color palettes are managed by `Color.get_pallete()` in the `mazegen` package, which returns a list of five ANSI color values. The active palette index is tracked in `color_idx` and incremented with:
+
+```python
+color_idx = (color_idx + 1) % len(pallet)
+```
+
+The updated color is applied immediately to the next `render_maze` call — no regeneration is needed.
+
+---
+
+### `4` — Exit program
+
+Clears the terminal screen and exits the program. The implementation writes the ANSI escape sequences `\033[2J\033[3J\033[H` to clear the visible screen and the scrollback buffer, then calls `sys.exit()`.
+
+```python
+sys.stdout.write("\033[2J\033[3J\033[H\033[?25h")
+sys.exit()
+```
+
+The cursor is also restored (`\033[?25h`) before exit so your terminal is left in a clean state.
+
+---
+
+## How the interactive loop works
+
+The loop in `a_maze_ing.py` follows this logic on each iteration:
+
+<Steps>
+  <Step title="Generate (if needed)">
+    If the `generate` flag is set (on first run or after pressing `1`), the maze is generated and solved — with animation if enabled, or silently otherwise.
+  </Step>
+  <Step title="Render path (if toggled on)">
+    If `show_path` is `True`, `render_path` draws the solution path over the maze, optionally with step-by-step animation.
+  </Step>
+  <Step title="Render maze">
+    `render_maze` prints the complete ANSI-colored maze to the terminal using the active color palette.
+  </Step>
+  <Step title="Write output file">
+    `generate_output` writes the hex-encoded maze grid and solution directions to the `OUTPUT_FILE` specified in your config.
+  </Step>
+  <Step title="Wait for input">
+    The menu is printed and the program waits for you to enter a number from 1 to 4. An invalid entry shows an error message and re-presents the prompt without regenerating the maze.
+  </Step>
+</Steps>
+
+## Invalid input
+
+Entering anything other than `1`, `2`, `3`, or `4` displays an error message on the next prompt line and returns to the menu without changing any state:
+
+```text
+Select a valid option (1-4).
+Choise? (1-4):
+```
+
+The maze is not regenerated and no other state changes occur.

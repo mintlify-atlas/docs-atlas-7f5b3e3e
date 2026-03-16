@@ -1,0 +1,135 @@
+---
+title: "Pathfinding"
+description: "How A-Maze-ing solves mazes using BFS to guarantee the shortest path from entry to exit."
+---
+
+Once a maze has been generated, A-Maze-ing solves it using **Breadth-First Search (BFS)**. BFS is guaranteed to find the shortest possible path between the entry and exit by exploring the maze level by level — all cells at distance 1 before distance 2, and so on.
+
+## BFS vs DFS for pathfinding
+
+| Property | BFS | DFS |
+|----------|-----|-----|
+| Shortest path guaranteed | Yes | No |
+| Exploration order | Level-by-level (radial) | Deep branch first |
+| Data structure | Queue (FIFO) | Stack (LIFO) |
+| Memory usage | Proportional to frontier width | Proportional to path depth |
+| Suitable for unweighted grids | Yes | No |
+| Animation behaviour | Expands outward like a wave | Dives down corridors |
+
+For an unweighted grid maze (all passages have the same cost), BFS always produces the optimal solution. DFS would find *a* path but not necessarily the shortest one.
+
+## How `solve_algo()` works
+
+<Steps>
+  <Step title="Initialise the queue at the entry point">
+    BFS starts from `self.entry`. The `came_from` dictionary tracks how each cell was reached, which is later used to reconstruct the path. The entry maps to `None` because it has no predecessor.
+
+    ```python
+    queue_pos = [self.entry]
+    came_from: Dict[
+        Tuple[int, int], Optional[Tuple[int, int]]
+        ] = {self.entry: None}
+    ```
+  </Step>
+
+  <Step title="Dequeue and check neighbours">
+    The algorithm pops the front of the queue (oldest cell, FIFO order) and checks all four neighbours. A neighbour is only enqueued if:
+
+    - It is within grid bounds.
+    - There is no wall between the current cell and the neighbour (checked via bitmask).
+    - It has not already been visited (not yet in `came_from`).
+
+    ```python
+    cx, cy = queue_pos.pop(0)
+    if (cx, cy) == self.exit:
+        break
+
+    for dx, dy, wall, _ in self.__directions:
+        nx, ny = cx + dx, cy + dy
+        if (0 <= nx < self.width) and (0 <= ny < self.height):
+            if (not (self.__grid[cy][cx] & wall)
+                    and (nx, ny) not in came_from):
+                came_from[(nx, ny)] = (cx, cy)
+                queue_pos.append((nx, ny))
+    ```
+
+    The wall check `not (self.__grid[cy][cx] & wall)` reads the bitmask of the current cell and tests whether the bit for the given direction is `0` (open passage).
+  </Step>
+
+  <Step title="Stop when the exit is reached">
+    The loop breaks as soon as the exit cell is dequeued. Because BFS explores in order of increasing distance, the first time the exit is reached is via the shortest path.
+  </Step>
+
+  <Step title="Reconstruct the path from `came_from`">
+    The path is rebuilt by tracing backwards from the exit through the `came_from` map until `None` (the entry) is reached. The list is then reversed to run from entry to exit.
+
+    ```python
+    path: List[Tuple[int, int]] = []
+    current: Optional[Tuple[int, int]] = self.exit
+
+    while current is not None:
+        path.append(current)
+        current = came_from[current]
+    self.__path = path[::-1]
+    ```
+  </Step>
+</Steps>
+
+### Full `solve_algo()` source
+
+```python
+def solve_algo(self) -> Generator[Tuple[Any, Any], None, None]:
+    queue_pos = [self.entry]
+    came_from: Dict[
+        Tuple[int, int], Optional[Tuple[int, int]]
+        ] = {self.entry: None}
+
+    while queue_pos:
+        cx, cy = queue_pos.pop(0)
+        if (cx, cy) == self.exit:
+            break
+
+        for dx, dy, wall, _ in self.__directions:
+            nx, ny, = cx + dx, cy + dy
+            if (0 <= nx < self.width) and (0 <= ny < self.height):
+                if (not (self.__grid[cy][cx] & wall)
+                        and (nx, ny) not in came_from):
+                    came_from[(nx, ny)] = (cx, cy)
+                    queue_pos.append((nx, ny))
+                    yield came_from, (nx, ny)
+
+    path: List[Tuple[int, int]] = []
+    current: Optional[Tuple[int, int]] = self.exit
+
+    while current is not None:
+        path.append(current)
+        current = came_from[current]
+    self.__path = path[::-1]
+```
+
+<Note>
+The algorithm is a generator, yielding `(came_from, current_cell)` at each step so the renderer can animate the BFS wave expanding through the maze before the final path is drawn.
+</Note>
+
+## Accessing the solution
+
+After calling `calculate_path()`, the solution is available in two forms:
+
+**Coordinate list** — a `List[Tuple[int, int]]` of `(x, y)` pairs from entry to exit:
+
+```python
+maze.calculate_path()
+path = maze.get_path()  # e.g. [(0, 1), (1, 1), (2, 1), ...]
+```
+
+**Directional string** — the output file written by `generate_output()` encodes the path as a sequence of cardinal directions:
+
+```text
+WSSSSSSENEESEEEEE
+```
+
+Each character corresponds to one step: `N` (north), `E` (east), `S` (south), `W` (west).
+
+<Tip>
+For visualisation, `render_solve()` animates the BFS exploration and `render_path()` draws the final path. Both functions accept the same `MazeGenerator` instance.
+</Tip>

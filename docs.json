@@ -1,122 +1,73 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "A-Maze-ing",
+  "theme": "palm",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#a2a2a2",
+    "light": "#414141",
+    "dark": "#e5e5e5"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/c6c3e4e2-422a-41d4-abe3-522d84c3ed0e.jpg",
+  "logo": {
+    "light": "https://media.brand.dev/c6c3e4e2-422a-41d4-abe3-522d84c3ed0e.jpg",
+    "dark": "https://media.brand.dev/c6c3e4e2-422a-41d4-abe3-522d84c3ed0e.jpg"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/carlosgilnieto/a-maze-ing"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/carlosgilnieto/a-maze-ing"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
-            "pages": [
-              "index",
-              "quickstart",
-              "development"
-            ]
+            "group": "Get Started",
+            "pages": ["introduction", "installation", "quickstart"]
           },
           {
-            "group": "Customization",
-            "pages": [
-              "essentials/settings",
-              "essentials/navigation"
-            ]
+            "group": "Configuration",
+            "pages": ["configuration/config-file", "configuration/interactive-commands"]
           },
           {
-            "group": "Writing content",
-            "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
-            ]
+            "group": "Algorithms",
+            "pages": ["algorithms/maze-generation", "algorithms/pathfinding", "algorithms/42-pattern"]
           },
           {
-            "group": "AI tools",
-            "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
-            ]
+            "group": "CLI Reference",
+            "pages": ["cli/usage", "cli/makefile-commands"]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "mazegen Package",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Package Overview",
+            "pages": ["package/overview", "package/installation"]
+          },
+          {
+            "group": "API Reference",
             "pages": [
-              "api-reference/introduction"
+              "package/api/maze-generator",
+              "package/api/output",
+              "package/api/visualization",
+              "package/api/errors"
             ]
           },
           {
-            "group": "Endpoint examples",
-            "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
-            ]
+            "group": "Examples",
+            "pages": ["package/examples/basic-usage", "package/examples/animation"]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

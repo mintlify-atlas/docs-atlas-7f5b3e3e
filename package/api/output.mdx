@@ -1,0 +1,151 @@
+---
+title: "Output Generation"
+description: "Write maze data to a structured hex-encoded text file with entry, exit, and solution path."
+---
+
+The `generate_output` function serialises a fully generated and solved maze to a plain-text file. The file format is designed to be both human-readable and machine-parsable, encoding the maze grid as hexadecimal bitmask values followed by coordinate and direction metadata.
+
+## `generate_output(maze)`
+
+```python
+from mazegen import generate_output
+
+generate_output(maze)
+```
+
+Reads the current state of the `MazeGenerator` instance — the grid, the stored path, and the entry/exit coordinates — then writes all of it to `maze.output_file`.
+
+<ParamField path="maze" type="MazeGenerator" required>
+  A `MazeGenerator` instance. The function reads:
+  - `maze.get_grid()` — the 2-D integer grid
+  - `maze.get_path()` — the ordered list of path coordinates
+  - `maze.entry` and `maze.exit` — entrance and exit positions
+  - `maze.output_file` — the filename to write to
+</ParamField>
+
+<Note>
+  Call `maze.generate()` and `maze.calculate_path()` before calling `generate_output()`. If the path has not been calculated, the direction string in the output file will be empty.
+</Note>
+
+### Example
+
+```python
+import mazegen
+
+maze = mazegen.MazeGenerator(
+    width=10,
+    height=8,
+    entry=(0, 0),
+    exit=(9, 7),
+    seed=1,
+    output_file="my_maze.txt",
+)
+maze.generate()
+maze.calculate_path()
+
+mazegen.generate_output(maze)
+# Writes to my_maze.txt
+```
+
+---
+
+## Output file format
+
+The file has four sections separated by blank lines, written in order:
+
+| Section | Content |
+|---------|--------|
+| 1 | Maze grid — one row per line, hex bitmask values |
+| 2 | Entry coordinates `x,y` |
+| 3 | Exit coordinates `x,y` |
+| 4 | Direction string for the solution path |
+
+### Section 1 — Maze grid
+
+Each row of the grid is written on its own line. Every cell is converted from its decimal bitmask integer to a single uppercase hexadecimal character (`0`–`F`). Because cell values are always 0–15, each cell is always exactly one hex character.
+
+```text
+F8F7BFF
+EFBFFEF
+...
+```
+
+To decode a character back to walls:
+
+```python
+cell_value = int(char, 16)  # e.g. int('F', 16) == 15
+```
+
+### Section 2 & 3 — Coordinates
+
+Entry and exit are written as `x,y` integers with no spaces.
+
+```text
+0,0
+9,7
+```
+
+### Section 4 — Direction string
+
+The solution path is expressed as a compact string of cardinal direction characters:
+
+| Character | Meaning |
+|-----------|--------|
+| `N` | Move north (y decreases) |
+| `E` | Move east (x increases) |
+| `S` | Move south (y increases) |
+| `W` | Move west (x decreases) |
+
+The string contains exactly `len(path) - 1` characters — one for each step between consecutive cells.
+
+```text
+EESSEESSSEEEE
+```
+
+If no path was calculated, this section is an empty line.
+
+---
+
+## Complete example output file
+
+```text
+F8F7BFF
+EFBFFEF
+EEFFFEF
+EEEFFEF
+BFFFFBF
+BFBBFBF
+BFBBFBF
+BFBBF7E
+
+0,0
+9,7
+EESSEESSSEEEEESSEE
+```
+
+---
+
+## `OUTPUT_FILE` config field
+
+When using `MazeGenerator.maze_from_file()`, the `OUTPUT_FILE` key in the config controls where the output is written:
+
+```text
+OUTPUT_FILE=my_results.txt
+```
+
+Constraints enforced at parse time:
+- Must end with `.txt`
+- Must not be an empty string
+- Must not contain spaces
+
+```python
+# Equivalent to setting output_file= in the constructor:
+maze = mazegen.MazeGenerator(
+    ...,
+    output_file="my_results.txt",
+)
+```
+
+<Warning>
+  `generate_output` opens the file with `'w'` mode and overwrites any existing content without warning.
+</Warning>

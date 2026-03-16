@@ -1,0 +1,192 @@
+---
+title: "Error Handling"
+description: "The MazeError exception class and the error categories raised throughout the mazegen package."
+---
+
+All errors raised by the `mazegen` package use the `MazeError` exception class. It extends the built-in `Exception` and supports grouping multiple validation messages under a single categorised exception.
+
+## `MazeError`
+
+```python
+from mazegen import MazeError
+```
+
+### Constructor
+
+```python
+MazeError(prefix=None, errors=None)
+```
+
+<ParamField path="prefix" type="str">
+  Primary error message or category label (e.g. `"CONFIG ERROR"`). Defaults to an empty string. When no `errors` list is provided, this is the entire message returned by `str(e)`.
+</ParamField>
+
+<ParamField path="errors" type="List[str]">
+  A list of individual error detail strings. When provided, each entry is formatted as `"{prefix}: {msg}."` and joined with newlines. Defaults to an empty list.
+</ParamField>
+
+### Display modes
+
+`MazeError.__str__()` has two rendering modes:
+
+**Single error** — when `errors` is empty, returns only the prefix:
+
+```python
+err = MazeError("FILE ERROR")
+print(err)  # FILE ERROR
+```
+
+**Multiple errors** — when `errors` is non-empty, formats each entry on its own line:
+
+```python
+err = MazeError("CONFIG ERROR", ["WIDTH is missing", "HEIGHT is missing"])
+print(err)
+# CONFIG ERROR: WIDTH is missing.
+# CONFIG ERROR: HEIGHT is missing.
+```
+
+### Attributes
+
+| Attribute | Type | Description |
+|-----------|------|-------------|
+| `prefix` | `str` | The error category or primary message. |
+| `errors` | `List[str]` | The list of individual error details. |
+
+---
+
+## Error categories
+
+### `FILE ERROR`
+
+Raised by `MazeGenerator.maze_from_file()` when the configuration file cannot be accessed.
+
+| Trigger | Detail message |
+|---------|----------------|
+| File does not exist | `"'<filename>' does not exist in the root directory"` |
+| File lacks read permissions | `"'<filename>' must have read permissions"` |
+
+```python
+try:
+    maze = mazegen.MazeGenerator.maze_from_file("config.txt")
+except mazegen.MazeError as e:
+    print(e)
+    # FILE ERROR: 'config.txt' does not exist in the root directory.
+```
+
+---
+
+### `CONFIG ERROR`
+
+Raised by `MazeGenerator.maze_from_file()` when the configuration file is syntactically or semantically invalid.
+
+| Trigger | Example detail |
+|---------|----------------|
+| Line not in `KEY=VALUE` format | `"Line 3 format must be 'KEY'='VALUE'"` |
+| Duplicate key | `"Line 5 'WIDTH' is duplicated"` |
+| Unrecognised key | `"Line 7 'FOO' is not a valid KEY"` |
+| Missing mandatory keys | `"Missing keys: HEIGHT, ENTRY"` |
+| Invalid integer value | `"'WIDTH=abc' Is not a valid int"` |
+| Invalid float value | `"'SPEED_ANIMATION=fast' Is not a valid float(x.xx)"` |
+| Invalid tuple format | `"'ENTRY=1' must have exactly 2 coordinates (int, int)"` |
+| Invalid boolean | `"'PERFECT=yes' Is not a valid bool (True or False)"` |
+| Invalid filename | `"'OUTPUT_FILE=maze.csv' Is not a valid .txt file"` |
+| Value contains spaces | `"WIDTH: Value must not contain spaces"` |
+
+The mandatory keys are: `WIDTH`, `HEIGHT`, `ENTRY`, `EXIT`, `OUTPUT_FILE`, `PERFECT`.
+
+---
+
+### `VALUE ERROR`
+
+Raised by `MazeGenerator.__init__()` (and therefore also by `maze_from_file`) when parameter values are logically invalid.
+
+| Trigger | Validation rule |
+|---------|------------------|
+| `width < 1` | `"Recomended minimun size: WIDTH=2"` |
+| `height < 1` | `"Recomended minimun size: HEIGHT=2"` |
+| `entry == exit` | `"The value of ENTRY and EXIT must be different"` |
+| `entry` out of bounds | `"The value of ENTRY must be between (0,0) and (< WIDTH, < HEIGHT)"` |
+| `exit` out of bounds | `"The value of EXIT must be between (0,0) and (< WIDTH, < HEIGHT)"` |
+| `0 < speed_animation < 0.01` | `"SPEED_ANIMATION minimun value=0.01)"` |
+| `speed_animation > 1` | `"SPEED_ANIMATION max value=1)"` |
+
+All failing validations are collected into a single `MazeError` so that every problem is reported at once:
+
+```python
+try:
+    maze = mazegen.MazeGenerator(
+        width=0,
+        height=0,
+        entry=(5, 5),
+        exit=(5, 5),
+    )
+except mazegen.MazeError as e:
+    print(e)
+    # VALUE ERROR: Recomended minimun size: WIDTH=2.
+    # VALUE ERROR: Recomended minimun size: HEIGHT=2.
+    # VALUE ERROR: The value of ENTRY and EXIT must be different.
+    # VALUE ERROR: The value of ENTRY must be between (0,0) and (< WIDTH, < HEIGHT).
+    # VALUE ERROR: The value of EXIT must be between (0,0) and (< WIDTH, < HEIGHT).
+```
+
+---
+
+### `MAZEGEN` / `MAZEGEN ERROR`
+
+Raised during `reset_maze()` when the entry or exit coordinates overlap with the protected "42" pattern cells.
+
+| Trigger | Detail message |
+|---------|----------------|
+| `entry` lands on a "42" pattern cell | `"ENTRY=(x, y) must be outside of the 42 patter, try other position"` |
+| `exit` lands on a "42" pattern cell | `"EXIT=(x, y) must be outside of the 42 patter, try other position"` |
+
+The "42" pattern is only applied when `width >= 9` and `height >= 7`. Below those dimensions the pattern is skipped entirely and no error is raised.
+
+```python
+try:
+    maze = mazegen.MazeGenerator(
+        width=12,
+        height=9,
+        entry=(5, 4),   # might land on the "42" pattern
+        exit=(11, 8),
+    )
+except mazegen.MazeError as e:
+    print(e)
+    # MAZEGEN ERROR: ENTRY=(5, 4) must be outside of the 42 patter, try other position.
+```
+
+---
+
+## Catching errors in practice
+
+The recommended pattern — used in the reference CLI (`a_maze_ing.py`) — is to catch `MazeError` and print it with a red ANSI colour before exiting:
+
+```python
+import sys
+import mazegen
+
+try:
+    maze = mazegen.MazeGenerator.maze_from_file(filename)
+except mazegen.MazeError as e:
+    print(f"\033[31m{e}\033[0m")
+    sys.exit()
+```
+
+The same pattern applies when constructing directly:
+
+```python
+try:
+    maze = mazegen.MazeGenerator(
+        width=width,
+        height=height,
+        entry=entry,
+        exit=exit,
+    )
+except mazegen.MazeError as e:
+    print(f"\033[31m{e}\033[0m")
+    sys.exit()
+```
+
+<Tip>
+  Because `MazeError` groups all violations into a single exception, you never need to worry about catching multiple exceptions from a single constructor call — one `except mazegen.MazeError` handles everything.
+</Tip>

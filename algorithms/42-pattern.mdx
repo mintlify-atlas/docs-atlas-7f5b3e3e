@@ -1,0 +1,168 @@
+---
+title: "The 42 Pattern"
+description: "How A-Maze-ing embeds a mandatory \"42\" stamp into maze grids of sufficient size, and why those cells are protected from generation and solving algorithms."
+---
+
+A-Maze-ing was built as part of the **42 curriculum**, which requires that any maze large enough to accommodate it must display the number "42" as a structural feature carved directly into the grid. The digits are not drawn on top of the maze — they are formed by the walls themselves.
+
+## Size requirement
+
+The 42 pattern is only applied when the grid meets a minimum size threshold:
+
+```python
+def _set_pattern_42(self) -> None:
+    if self.width < 9 or self.height < 7:
+        return
+```
+
+Grids smaller than **9 columns × 7 rows** are generated normally without the pattern.
+
+## Visual representation
+
+The pattern reads as the digits "4" and "2" side by side:
+
+```text
+#  # ##
+#  # #
+#### ##
+   # #
+   # ##
+```
+
+The filled cells (`#`) are the protected cells — DFS cannot carve through them, so they remain surrounded by walls on all four sides and appear as solid blocks in the rendered output.
+
+## Two pattern variants
+
+The exact cell coordinates differ depending on whether the grid width is even or odd. This ensures the digits remain centred regardless of parity.
+
+**Odd-width grids (`__impar_pattern`):**
+
+```python
+self.__impar_pattern: List[List[Tuple[int, int]]] = [
+    [(0, 0), (0, 2), (0, 4), (0, 5), (0, 6)],
+    [(1, 0), (1, 2), (1, 6)],
+    [(2, 0), (2, 1), (2, 2), (2, 4), (2, 5), (2, 6)],
+    [(3, 2), (3, 4)],
+    [(4, 2), (4, 4), (4, 5), (4, 6)]
+]
+```
+
+**Even-width grids (`__par_pattern`):**
+
+```python
+self.__par_pattern: List[List[Tuple[int, int]]] = [
+    [(0, 0), (0, 2), (0, 5), (0, 6), (0, 7)],
+    [(1, 0), (1, 2), (1, 7)],
+    [(2, 0), (2, 1), (2, 2), (2, 5), (2, 6), (2, 7)],
+    [(3, 2), (3, 5)],
+    [(4, 2), (4, 5), (4, 6), (4, 7)]
+]
+```
+
+Each inner list corresponds to a row of the pattern (rows 0–4). Each tuple is `(row_offset, col_offset)` relative to the pattern's top-left anchor.
+
+## Centre calculation
+
+The pattern is anchored so that it is centred on the grid. The centre column and row are computed with integer division, then an offset positions the pattern's top-left corner:
+
+```python
+center_x = self.width // 2
+center_y = self.height // 2
+
+offset_x = center_x - (3 if self.width % 2 else 4)
+offset_y = center_y - 2
+```
+
+For each cell in the pattern, the absolute grid coordinates are:
+
+```python
+real_x = px + offset_x
+real_y = py + offset_y
+```
+
+## Protected cells
+
+Once the absolute coordinates are computed, they are added to `self.__protected` — a `Set[Tuple[int, int]]`. They are also marked as already visited in the `__visited` grid before DFS begins.
+
+```python
+pattern_coords.add((real_x, real_y))
+self.__protected.add((real_x, real_y))
+```
+
+```python
+for y in range(self.height):
+    for x in range(self.width):
+        if (x, y) in pattern_coords:
+            self.__visited[y][x] = True
+```
+
+Because DFS only visits cells where `self.__visited` is `False`, it naturally skips every protected cell. The imperfect maze wall-destruction pass also checks the protected set before removing any wall:
+
+```python
+if (cx, cy) in self.__protected or (nx, ny) in self.__protected:
+    continue
+```
+
+<Info>
+The starting cell for DFS is also chosen to avoid protected cells. `__get_valid_random_point()` keeps re-rolling until it finds a coordinate not in `self.__protected`.
+</Info>
+
+## Full `_set_pattern_42()` source
+
+```python
+def _set_pattern_42(self) -> None:
+    error_list = []
+    if self.width < 9 or self.height < 7:
+        return
+
+    if self.width % 2 == 0:
+        pattern = self.__par_pattern
+    else:
+        pattern = self.__impar_pattern
+
+    center_x = self.width // 2
+    center_y = self.height // 2
+
+    offset_x = center_x - (3 if self.width % 2 else 4)
+    offset_y = center_y - 2
+
+    pattern_coords: Set[Tuple[int, int]] = set()
+    for row in pattern:
+        for py, px in row:
+            real_x = px + offset_x
+            real_y = py + offset_y
+            if self.entry == (real_x, real_y):
+                error_list.append(f"ENTRY={self.entry} "
+                                  "must be outside of the 42 patter, "
+                                  "try other position")
+            if self.exit == (real_x, real_y):
+                error_list.append(f"EXIT={self.exit} "
+                                  "must be outside of the 42 patter, "
+                                  "try other position")
+            pattern_coords.add((real_x, real_y))
+            self.__protected.add((real_x, real_y))
+
+    if len(error_list) > 0:
+        raise MazeError("MAZEGEN", error_list)
+
+    for y in range(self.height):
+        for x in range(self.width):
+            if (x, y) in pattern_coords:
+                self.__visited[y][x] = True
+```
+
+## Entry and exit constraints
+
+<Warning>
+If the ENTRY or EXIT coordinate falls on any cell that is part of the 42 pattern, a `MazeError` is raised during initialisation. The maze will not be created. Move ENTRY and EXIT to coordinates outside the pattern area.
+
+This check happens before generation begins, so there is no partial state to recover from — you must provide valid coordinates in your configuration.
+</Warning>
+
+The error message identifies which coordinate is at fault:
+
+```text
+MAZEGEN: ENTRY=(5, 3) must be outside of the 42 patter, try other position.
+```
+
+To avoid this, keep ENTRY and EXIT near the edges of the grid, where the 42 pattern (centred on the grid) is unlikely to reach.

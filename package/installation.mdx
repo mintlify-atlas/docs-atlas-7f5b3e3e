@@ -1,0 +1,193 @@
+---
+title: "Package Installation"
+description: "Install the mazegen package from the pre-built wheel, build it from source, or use the project Makefile targets."
+---
+
+## Requirements
+
+- **Python 3.10 or later**
+- No external runtime dependencies — `mazegen` uses only the Python standard library
+
+<Note>
+  The build tooling (`build`, `setuptools`, `wheel`) is only needed when building from source. The pre-built `.whl` file requires nothing beyond `pip`.
+</Note>
+
+## Installation Methods
+
+<CodeGroup>
+
+```bash From pre-built wheel
+pip install mazegen-1.0.0-py3-none-any.whl
+```
+
+```bash Build from source
+# 1. Install the build tool
+python3 -m pip install --upgrade build
+
+# 2. Build the wheel (output goes to dist/)
+python3 -m build -w
+
+# 3. Install the freshly built wheel
+pip install dist/mazegen-1.0.0-py3-none-any.whl
+```
+
+```bash Using make
+# Install the wheel (runs pip install mazegen-*.whl)
+make install
+
+# Rebuild the wheel first, then install
+make package
+```
+
+</CodeGroup>
+
+## Step-by-Step: Installing from the Wheel
+
+<Steps>
+  <Step title="(Optional) Create a virtual environment">
+    Isolate the package from your system Python:
+
+    ```bash
+    python3 -m venv .venv
+    source .venv/bin/activate
+    ```
+  </Step>
+
+  <Step title="Install the wheel">
+    Run `pip install` pointing at the `.whl` file:
+
+    ```bash
+    pip install mazegen-1.0.0-py3-none-any.whl
+    ```
+
+    `pip` will install the `mazegen` package and register it in your environment. No network access is required.
+  </Step>
+
+  <Step title="Verify the installation">
+    Open a Python interpreter and import the package:
+
+    ```python
+    import mazegen
+    print(mazegen.__all__)
+    # ['MazeGenerator', 'MazeError', 'generate_output',
+    #  'render_maze', 'render_solve', 'render_path',
+    #  'render_generation', 'Color']
+    ```
+
+    A successful import with no errors confirms the package is installed correctly.
+  </Step>
+</Steps>
+
+## Step-by-Step: Building from Source
+
+<Steps>
+  <Step title="Install the build tool">
+    The `build` package is a PEP 517-compliant frontend that drives `setuptools`:
+
+    ```bash
+    python3 -m pip install --upgrade build
+    ```
+  </Step>
+
+  <Step title="Build the wheel">
+    Run the build command from the repository root (where `pyproject.toml` lives):
+
+    ```bash
+    python3 -m build -w
+    ```
+
+    The `-w` flag builds a wheel only (no sdist). The artifact is written to `dist/`:
+
+    ```
+    dist/
+    └── mazegen-1.0.0-py3-none-any.whl
+    ```
+  </Step>
+
+  <Step title="Install the built wheel">
+    ```bash
+    pip install dist/mazegen-1.0.0-py3-none-any.whl
+    ```
+
+    Or use the Makefile shortcut, which uses a glob to find the wheel automatically:
+
+    ```bash
+    make install
+    ```
+  </Step>
+
+  <Step title="Verify the installation">
+    ```python
+    from mazegen import MazeGenerator
+    maze = MazeGenerator(width=10, height=10, entry=(0, 0), exit=(9, 9))
+    print("mazegen installed successfully")
+    ```
+  </Step>
+</Steps>
+
+## Build System
+
+The package metadata and build configuration live entirely in `pyproject.toml`:
+
+```toml
+[project]
+name = "mazegen"
+version = "1.0.0"
+requires-python = ">=3.10"
+dependencies = []  # no runtime dependencies
+
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["mazegen"]
+```
+
+The `py3-none-any` tag in the wheel filename means the package is pure Python (`py3`), requires no compiled extensions (`none`), and runs on any platform (`any`).
+
+## Complete Install-and-Verify Example
+
+```bash
+# Create and activate a virtual environment
+python3 -m venv .venv
+source .venv/bin/activate
+
+# Install
+pip install mazegen-1.0.0-py3-none-any.whl
+
+# Verify with a minimal usage check
+python3 - <<'EOF'
+from mazegen import MazeGenerator, generate_output, render_maze, Color
+
+maze = MazeGenerator(
+    width=15,
+    height=10,
+    entry=(0, 0),
+    exit=(14, 9),
+    seed=1,
+    perfect=True,
+)
+maze.generate()
+maze.calculate_path()
+
+path = maze.get_path()
+print(f"Maze generated. Solution length: {len(path)} steps.")
+EOF
+```
+
+Expected output:
+
+```
+Maze generated. Solution length: <N> steps.
+```
+
+<Warning>
+  If you see `ModuleNotFoundError: No module named 'mazegen'`, the wheel was not installed into the active Python environment. Confirm your virtual environment is activated and re-run `pip install`.
+</Warning>
+
+## Uninstalling
+
+```bash
+pip uninstall mazegen
+```

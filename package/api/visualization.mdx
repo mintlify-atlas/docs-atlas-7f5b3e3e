@@ -1,0 +1,213 @@
+---
+title: "Visualization"
+description: "ANSI terminal rendering functions for maze display, generation animation, BFS solve animation, and path drawing."
+---
+
+The `visual` module provides four functions for rendering mazes in an ANSI-capable terminal, plus the `Color` enumeration for controlling wall and highlight colours. All rendering targets `stdout` and uses ANSI escape sequences for colour and cursor control.
+
+## `render_maze(maze, show_path, wall_color, terminal)`
+
+Builds a complete string representation of the maze and optionally prints it.
+
+```python
+from mazegen import render_maze, Color
+
+output = render_maze(maze, show_path=True, wall_color=Color.CYAN)
+print(output)
+```
+
+<ParamField path="maze" type="MazeGenerator" required>
+  The maze instance to render. The function reads the grid via `maze.get_grid()`, and the path via `maze.get_path()`.
+</ParamField>
+
+<ParamField path="show_path" type="bool">
+  When `True`, cells that appear in `maze.get_path()` are highlighted. Defaults to `False`.
+</ParamField>
+
+<ParamField path="wall_color" type="Color">
+  The `Color` enum value used to paint maze walls. Defaults to `Color.BLACK`. Pass any value from `Color.get_pallete()` for a coloured maze.
+</ParamField>
+
+<ParamField path="terminal" type="bool">
+  When `True`, the rendered string is printed directly to the terminal in addition to being returned. Defaults to `False`.
+</ParamField>
+
+**Return value:** `str` — the full maze rendered as a multi-line ANSI string.
+
+### Cell colour conventions
+
+| Condition | Colour |
+|-----------|--------|
+| Entry cell | Green |
+| Exit cell | Red |
+| DFS frontier (animation) | Yellow |
+| DFS visited stack (animation) | Purple |
+| BFS current cell (animation) | Yellow |
+| BFS visited cells (animation) | Cyan |
+| Solid wall (uncarved cell, value 15) | `wall_color` |
+| Solution path cell | Reset (white/default) |
+| Open cell | Reset (white/default) |
+
+---
+
+## `render_generation(maze, wall_color)`
+
+Animates the maze generation process step by step. Calls the appropriate algorithm generator (`perfect_algo` or `non_perfect_algo` depending on `maze.is_perfect`), clears the terminal, and redraws the maze at each step.
+
+```python
+from mazegen import render_generation, Color
+
+render_generation(maze, wall_color=Color.BLUE)
+```
+
+<ParamField path="maze" type="MazeGenerator" required>
+  The maze instance to animate. `maze.animation` and `maze.speed_animation` control whether frames are shown and at what speed.
+</ParamField>
+
+<ParamField path="wall_color" type="Color">
+  Colour used for maze walls during animation. Defaults to `Color.BLACK`.
+</ParamField>
+
+**Return value:** `None`
+
+During animation, the DFS frontier cell is highlighted in **yellow**, and the rest of the current DFS stack (the path back to the start) is shown in **purple**. The final maze state is always printed once generation completes, regardless of whether animation was enabled.
+
+<Note>
+  This function disables terminal echo and line-buffering (via `termios`) during the animation, then restores normal terminal behaviour when done. The cursor is hidden for the duration.
+</Note>
+
+---
+
+## `render_solve(maze, color)`
+
+Animates the BFS solving process. Highlights visited cells as the algorithm explores the maze, until the exit is found.
+
+```python
+from mazegen import render_solve, Color
+
+render_solve(maze, color=Color.CYAN)
+```
+
+<ParamField path="maze" type="MazeGenerator" required>
+  The maze instance to solve and animate. Must already be generated.
+</ParamField>
+
+<ParamField path="color" type="Color">
+  Colour used to highlight BFS-visited cells. Defaults to `Color.BLACK`.
+</ParamField>
+
+**Return value:** `None`
+
+At each BFS step, `render_maze` is called with the current `came_from` map and frontier cell. The current frontier cell appears in **yellow**; all previously visited cells appear in **cyan**. The frame rate is controlled by `maze.speed_animation`.
+
+<Warning>
+  `render_solve` does not call `generate()` first. Always generate the maze before calling this function.
+</Warning>
+
+---
+
+## `render_path(maze, animated_path, wall_color)`
+
+Draws the final solution path on the maze. Can draw it all at once or progressively, one cell at a time.
+
+```python
+from mazegen import render_path, Color
+
+# Draw path instantly
+render_path(maze)
+
+# Animate path step by step
+render_path(maze, animated_path=True, wall_color=Color.PURPLE)
+```
+
+<ParamField path="maze" type="MazeGenerator" required>
+  The maze instance. `maze.get_path()` must return a non-empty list.
+</ParamField>
+
+<ParamField path="animated_path" type="bool">
+  When `True`, the path is drawn progressively — each frame adds one more cell to the visible path, with a delay of `maze.speed_animation` seconds between frames. When `False` (default), the complete path is drawn in a single frame at the end.
+</ParamField>
+
+<ParamField path="wall_color" type="Color">
+  Colour for maze walls. Defaults to `Color.BLACK`.
+</ParamField>
+
+**Return value:** `None`
+
+The complete path is always printed once at the end, even when `animated_path=False`.
+
+---
+
+## `Color` class
+
+An `Enum` of ANSI escape sequences for colouring terminal output.
+
+```python
+from mazegen import Color
+
+print(Color.CYAN.value)   # "\033[36m"
+```
+
+### Available colours
+
+| Name | ANSI Code | Notes |
+|------|-----------|-------|
+| `Color.BLACK` | `\033[90m` | Bright black (dark grey) |
+| `Color.RED` | `\033[31m` | Reserved for exit cell |
+| `Color.GREEN` | `\033[32m` | Reserved for entry cell |
+| `Color.YELLOW` | `\033[33m` | Reserved for animation frontier |
+| `Color.BLUE` | `\033[34m` | Available for wall colour |
+| `Color.PURPLE` | `\033[35m` | Available for wall colour |
+| `Color.CYAN` | `\033[36m` | Available for wall colour |
+| `Color.RESET` | `\033[0m` | Resets all colour attributes |
+
+### `Color.get_pallete()`
+
+Returns a filtered list of colours that are safe to use as the primary wall colour. Excludes colours reserved for system use (`RESET`, `BLACK`, `GREEN`, `RED`).
+
+```python
+pallete = Color.get_pallete()
+# [Color.YELLOW, Color.BLUE, Color.PURPLE, Color.CYAN]
+```
+
+The returned list has 4 entries. To cycle through wall colours across multiple renders:
+
+```python
+pallete = Color.get_pallete()
+color_idx = 0
+
+for _ in range(10):
+    render_maze(maze, wall_color=pallete[color_idx], terminal=True)
+    color_idx = (color_idx + 1) % len(pallete)
+```
+
+---
+
+## Full rendering workflow example
+
+```python
+import mazegen
+from mazegen import Color
+
+# Build and configure the maze
+maze = mazegen.MazeGenerator(
+    width=25,
+    height=19,
+    entry=(0, 0),
+    exit=(24, 18),
+    seed=7,
+    speed_animation=0.05,
+)
+
+# 1. Animate generation (DFS)
+mazegen.render_generation(maze, wall_color=Color.BLUE)
+
+# 2. Animate BFS solving
+mazegen.render_solve(maze, color=Color.CYAN)
+
+# 3. Animate drawing the path
+mazegen.render_path(maze, animated_path=True, wall_color=Color.BLUE)
+
+# 4. Save output file
+mazegen.generate_output(maze)
+```

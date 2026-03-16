@@ -1,0 +1,82 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "A-Maze-ing",
+  "projectDescription": "A procedural maze generation and solving system with interactive ASCII visualization and a reusable Python package.",
+  "theme": "palm",
+  "primaryColor": "#a2a2a2",
+  "lightColor": "#414141",
+  "darkColor": "#e5e5e5",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "installation", "quickstart"]
+          },
+          {
+            "group": "Configuration",
+            "pages": ["configuration/config-file", "configuration/interactive-commands"]
+          },
+          {
+            "group": "Algorithms",
+            "pages": ["algorithms/maze-generation", "algorithms/pathfinding", "algorithms/42-pattern"]
+          },
+          {
+            "group": "CLI Reference",
+            "pages": ["cli/usage", "cli/makefile-commands"]
+          }
+        ]
+      },
+      {
+        "tab": "mazegen Package",
+        "groups": [
+          {
+            "group": "Package Overview",
+            "pages": ["package/overview", "package/installation"]
+          },
+          {
+            "group": "API Reference",
+            "pages": [
+              "package/api/maze-generator",
+              "package/api/output",
+              "package/api/visualization",
+              "package/api/errors"
+            ]
+          },
+          {
+            "group": "Examples",
+            "pages": ["package/examples/basic-usage", "package/examples/animation"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Procedural maze generation using DFS with backtracking",
+    "Perfect and imperfect maze modes",
+    "BFS-based shortest-path solver",
+    "Mandatory '42' pattern constraint enforcement",
+    "Interactive ANSI-colored ASCII terminal visualization",
+    "Configurable via KEY=VALUE config files",
+    "Reusable mazegen Python package (installable via .whl)",
+    "Step-by-step animated generation and solving"
+  ],
+  "publicApiSurface": [
+    "MazeGenerator(width, height, entry, exit, seed, perfect, output_file, speed_animation)",
+    "MazeGenerator.maze_from_file(filename)",
+    "MazeGenerator.generate()",
+    "MazeGenerator.calculate_path()",
+    "MazeGenerator.get_grid()",
+    "MazeGenerator.get_path()",
+    "MazeGenerator.reset_maze()",
+    "generate_output(maze)",
+    "render_maze(maze, show_path, wall_color, terminal)",
+    "render_generation(maze, wall_color)",
+    "render_solve(maze, color)",
+    "render_path(maze, animated_path, color)",
+    "MazeError(prefix, errors)",
+    "Color.get_pallete()"
+  ]
+}
